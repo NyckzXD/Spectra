@@ -176,3 +176,37 @@ def test_carregamento_neural_concorrente(monkeypatch):
     seen.append(all(e['model'] is not None for e in engines.values()))
     first.join()
     assert seen == [True]
+
+
+def test_arquivo_acima_do_limite_responde_json(client):
+    data = b'0' * (spectra.app.config['MAX_CONTENT_LENGTH'] + 1024)
+    r = _post(client, data, 'grande.jpg')
+    assert r.status_code == 413
+    assert 'MB' in r.get_json()['error']
+
+
+def test_frontend_usa_o_mesmo_limite_e_faixas_do_backend():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = open(os.path.join(root, 'static', 'js', 'app.js'), encoding='utf-8').read()
+    mb = spectra.app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+    assert f'MAX_UPLOAD_BYTES = {mb} * 1024 * 1024' in js
+    # Faixas de cor = limites de get_verdict.
+    for limit in (25, 40, 59, 74):
+        assert f'score <= {limit}' in js
+        assert spectra.get_verdict(limit)[1] != spectra.get_verdict(limit + 1)[1]
+
+
+def test_get_verdict_faixas():
+    assert spectra.get_verdict(0)[1] == 'real'
+    assert spectra.get_verdict(30)[1] == 'inconclusive-real'
+    assert spectra.get_verdict(50)[1] == 'inconclusive'
+    assert spectra.get_verdict(65)[1] == 'suspect'
+    assert spectra.get_verdict(100)[1] == 'ai'
+
+
+def test_analise_paralela_traz_todos_os_analisadores(client, monkeypatch):
+    monkeypatch.setattr(spectra, 'analyze_neural', lambda path: _neural_ok(0.95))
+    body = _post(client, _encode(_textured_image(), 'PNG'), 'ok.png').get_json()
+    assert set(body['analyses']) == {'metadata', 'neural', 'clip', 'wavelet', 'spectral',
+                                     'noise', 'statistical', 'artifacts'}
+    assert body['analyses']['neural']['score'] == 95

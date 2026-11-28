@@ -1,9 +1,10 @@
-Flask==3.1.1
-Pillow==11.2.1
-numpy==2.2.6
-scipy==1.15.3
-exifread==3.1.0
-torch
-torchvision
-transformers
-open-clip-torch
+# Instalação completa: servidor + detector neural (Hugging Face) + CLIP.
+-r requirements-core.txt
+
+# Deep learning. Faixas em vez de versões exatas: o torch publica wheels
+# diferentes por plataforma/CUDA. O limite superior evita uma major nova
+# quebrar a API usada em analyzers/neural_analyzer.py e clip_analyzer.py.
+torch>=2.9,<3
+torchvision>=0.24,<1
+transformers>=4.46,<6
+open-clip-torch>=2.24,<5

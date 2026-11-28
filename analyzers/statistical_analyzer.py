@@ -25,24 +25,30 @@ def analyze_statistical(image_path: str) -> dict:
         total_entropy = 0
 
         # --- 1. Per-Channel Statistics & Histograms ---
+        # Tudo sai de um único bincount por canal (uint8 → 256 contagens). Dá o
+        # mesmo resultado de np.histogram, np.mean e np.std, que percorriam a
+        # imagem inteira 4 vezes por canal (~1 s numa foto de 18 MP).
+        levels = np.arange(256, dtype=np.float64)
         for c, color in enumerate(['r', 'g', 'b']):
             channel = arr_rgb[:, :, c]
+            hist = np.bincount(channel.ravel(), minlength=256)
 
-            # Histograms for UI visualization (32 bins)
-            down_hist, _ = np.histogram(channel.ravel(), bins=32, range=(0, 256))
-            down_hists[color] = down_hist.tolist()
+            # Histograms for UI visualization (32 bins de 8 níveis)
+            down_hists[color] = hist.reshape(32, 8).sum(axis=1).tolist()
 
             # Shannon Entropy
-            hist, _ = np.histogram(channel.ravel(), bins=256, range=(0, 256))
-            probs = hist / np.sum(hist)
-            probs = probs[probs > 0]
-            entropy = float(-np.sum(probs * np.log2(probs)))
+            n = hist.sum()
+            probs = hist / n
+            nz = probs[probs > 0]
+            entropy = float(-np.sum(nz * np.log2(nz)))
 
             total_entropy += entropy
 
+            mean = float(np.dot(probs, levels))
+            std = float(np.sqrt(np.dot(probs, (levels - mean) ** 2)))
             metrics[f'{color}_entropy'] = round(entropy, 4)
-            metrics[f'{color}_mean'] = round(float(np.mean(channel)), 2)
-            metrics[f'{color}_std'] = round(float(np.std(channel)), 2)
+            metrics[f'{color}_mean'] = round(mean, 2)
+            metrics[f'{color}_std'] = round(std, 2)
 
         avg_entropy = float(total_entropy / 3.0)
         metrics['avg_entropy'] = round(avg_entropy, 4)

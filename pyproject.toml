@@ -1,0 +1,11 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["dataset", "resultados", "uploads"]
+
+[tool.ruff.lint]
+# E9/F: erros de sintaxe, nomes indefinidos, imports e variáveis não usados.
+# B: armadilhas comuns (zip sem strict, raise sem from, etc.).
+select = ["E9", "F", "B"]

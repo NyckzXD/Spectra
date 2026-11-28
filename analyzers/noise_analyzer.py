@@ -57,28 +57,32 @@ def analyze_noise(image_path: str) -> dict:
         # --- 1. Poisson-Gaussian Sensor Noise Test (Variance vs Local Luminance) ---
         # In real cameras, photon shot noise increases with brightness: Var(noise) = a * Intensity + b
         # AI images do not obey this physical law (uniform noise or inverse/flat relation)
+        # Blocos 16x16 em ordem de linha, vetorizado (antes era um laço Python
+        # sobre ~20 mil blocos, ~0.9 s numa foto de 18 MP).
         block_size = 16
-        intensities = []
-        noise_variances = []
+        nby, nbx = h // block_size, w // block_size
 
-        for y in range(0, h - block_size + 1, block_size):
-            for x in range(0, w - block_size + 1, block_size):
-                block_img = gray_arr[y:y + block_size, x:x + block_size]
-                block_noise = gray_noise[y:y + block_size, x:x + block_size]
+        def _blocks(a):
+            a = a[:nby * block_size, :nbx * block_size]
+            return (a.reshape(nby, block_size, nbx, block_size)
+                     .transpose(0, 2, 1, 3)
+                     .reshape(nby * nbx, block_size * block_size))
 
-                # Filter out pure uniform/clipping blocks (overexposed or pure black)
-                mean_int = np.mean(block_img)
-                if 15 < mean_int < 240:
-                    # Robust noise variance (using Median Absolute Deviation to resist edges)
-                    mad = np.median(np.abs(block_noise - np.median(block_noise)))
-                    noise_var = (1.4826 * mad) ** 2
-                    intensities.append(mean_int)
-                    noise_variances.append(noise_var)
+        block_means = _blocks(gray_arr).mean(axis=1)
+        # Filter out pure uniform/clipping blocks (overexposed or pure black)
+        keep = (block_means > 15) & (block_means < 240)
+        intensities_arr = block_means[keep]
+        if intensities_arr.size:
+            # Robust noise variance (using Median Absolute Deviation to resist edges)
+            noise_blocks = _blocks(gray_noise)[keep]
+            med = np.median(noise_blocks, axis=1, keepdims=True)
+            mad = np.median(np.abs(noise_blocks - med), axis=1)
+            variances_arr = (np.float32(1.4826) * mad) ** 2
+        else:
+            variances_arr = np.zeros(0, dtype=np.float32)
 
         poisson_corr = 0.0
-        if len(intensities) > 30:
-            intensities_arr = np.array(intensities)
-            variances_arr = np.array(noise_variances)
+        if len(intensities_arr) > 30:
             # Remove extreme outliers for correlation calculation
             p95 = np.percentile(variances_arr, 95)
             valid_mask = variances_arr < p95

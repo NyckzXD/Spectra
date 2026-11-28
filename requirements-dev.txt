@@ -1,0 +1,4 @@
+# Testes e lint (o CI usa este arquivo; não precisa de torch).
+-r requirements-core.txt
+pytest==9.0.3
+ruff==0.17.3

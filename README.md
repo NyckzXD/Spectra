@@ -20,8 +20,14 @@ O Spectra agora integra diretamente modelos de ponta da comunidade Hugging Face 
 ```
 spectra/
 ├── app.py                         # Aplicação Flask, pontuação composta, endpoints da API
-├── main.py                        # Ponto de entrada com banner de inicialização
-├── requirements.txt               # Dependências do projeto
+├── main.py                        # Ponto de entrada (pré-carrega os modelos em segundo plano)
+├── requirements.txt               # Instalação completa (core + torch/transformers/CLIP)
+├── requirements-core.txt          # Servidor e analisadores forenses (versões exatas)
+├── requirements-dev.txt           # Core + pytest + ruff (usado pelo CI)
+├── calibrate.py                   # Mede AUC/limiares num dataset rotulado
+├── build_clip_prototypes.py       # Gera os protótipos do CLIP a partir do dataset
+├── test_accuracy.py               # Demonstração com imagens sintéticas (não é teste)
+├── tests/                         # Testes automatizados (pytest)
 ├── analyzers/
 │   ├── neural_analyzer.py         # Detector Neural Especialista (Hugging Face ViT)
 │   ├── clip_analyzer.py           # Espaço latente multimodal (CLIP ViT-B/32)
@@ -60,6 +66,8 @@ pip install -r requirements.txt
 ```
 *(ou execute o script `install_deps.bat` no Windows)*
 
+Sem `torch`, `transformers` e `open-clip-torch`, o app funciona só com os analisadores forenses, de baixa confiabilidade. A interface avisa, e `GET /api/health` responde `"status": "degraded"`. Para instalar só o essencial: `pip install -r requirements-core.txt`.
+
 ### 2. Iniciar o Servidor
 ```bash
 python main.py
@@ -72,6 +80,10 @@ Por padrão o servidor escuta apenas em `127.0.0.1` e **sem** modo debug. Config
 | `SPECTRA_DEBUG` | `0` | `1` ativa o debug do Flask (só funciona com host local) |
 | `SPECTRA_HOST` | `127.0.0.1` | `0.0.0.0` expõe na rede local (debug é desligado automaticamente) |
 | `SPECTRA_PORT` | `5000` | Porta do servidor |
+| `SPECTRA_MAX_MEGAPIXELS` | `50` | Maior imagem aceita (acima disso o upload é recusado) |
+| `SPECTRA_PRELOAD` | `1` | `0` desliga o pré-carregamento dos modelos no startup |
+
+Uploads têm limite de 32 MB e 50 megapixels.
 
 ```bat
 set SPECTRA_DEBUG=1
@@ -82,3 +94,22 @@ python main.py
 
 Acesse no navegador: `http://localhost:5000`
 Faça o upload ou cole (`Ctrl+V`) qualquer imagem para obter a análise completa!
+
+### 3. Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+python -m ruff check .
+```
+
+Os testes não precisam de `torch`: o detector neural e o CLIP são substituídos por stubs. O GitHub Actions roda os mesmos comandos em cada push e pull request (`.github/workflows/tests.yml`).
+
+### 4. Calibração
+
+```bash
+python calibrate.py --real-dir dataset/Real --ai-dir dataset/AI --output-dir resultados
+python calibrate.py --real-dir dataset/Real --ai-dir dataset/AI --normalize auto --output-dir resultados/normalizado
+```
+
+O relatório começa mostrando se formato, resolução ou tamanho do arquivo separam as classes sozinhos. Nesse caso os limiares sugeridos medem o dataset, não a origem da imagem. A opção `--normalize auto` deixa todas as imagens no mesmo tamanho e formato antes de analisar.

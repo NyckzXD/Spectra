@@ -103,12 +103,20 @@ document.addEventListener('DOMContentLoaded', () => {
         section.classList.remove('hidden');
     }
 
+    // Mesmas faixas de get_verdict (app.py): 0–25 real, 26–40 tendência real,
+    // 41–59 inconclusivo, 60–74 suspeito, 75–100 IA.
     function getColorForScore(score) {
         if (score <= 25) return '#10B981';
-        if (score <= 50) return '#F59E0B';
-        if (score <= 75) return '#F97316';
+        if (score <= 40) return '#84CC16';
+        if (score <= 59) return '#F59E0B';
+        if (score <= 74) return '#F97316';
         return '#EF4444';
     }
+
+    // Igual a MAX_CONTENT_LENGTH do servidor.
+    const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
+    // A primeira análise pode esperar o carregamento dos modelos.
+    const ANALYZE_TIMEOUT_MS = 180000;
 
     // --- File Selection & Preview ---
     function showPreview(file) {
@@ -143,8 +151,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (file.size > 16 * 1024 * 1024) {
-            showError('O arquivo excede o limite de 16 MB.');
+        if (file.size > MAX_UPLOAD_BYTES) {
+            showError(`O arquivo excede o limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`);
             return;
         }
 
@@ -275,12 +283,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const formData = new FormData();
         formData.append('image', file);
 
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+
         try {
             const response = await fetch('/analyze', {
                 method: 'POST',
-                body: formData
+                body: formData,
+                signal: controller.signal
             });
 
+            clearTimeout(timeoutId);
             clearInterval(stepInterval);
 
             if (!response.ok) {
@@ -298,8 +311,13 @@ document.addEventListener('DOMContentLoaded', () => {
             renderResults(data);
 
         } catch (error) {
+            clearTimeout(timeoutId);
             clearInterval(stepInterval);
             console.error('Analysis failed:', error);
+            if (error.name === 'AbortError') {
+                showError(`A análise passou de ${ANALYZE_TIMEOUT_MS / 1000} s e foi cancelada. Tente uma imagem menor ou tente de novo em instantes.`);
+                return;
+            }
             showError(error.message || 'Falha ao conectar com o servidor de análise. Verifique sua conexão.');
         }
     }

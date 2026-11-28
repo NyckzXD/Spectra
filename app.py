@@ -1,6 +1,7 @@
 import os
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from flask import Flask, request, jsonify, send_from_directory
 from PIL import Image
@@ -109,6 +110,43 @@ def _sanitize_analysis_errors(analyses, path):
             details['error'] = _sanitize_error(details['error'], path)
         if data.get('findings'):
             data['findings'] = [_sanitize_error(f, path) for f in data['findings']]
+
+
+DEEP_ANALYZERS = ('neural', 'clip')
+
+
+def _run_analyzer(func, path):
+    try:
+        return func(path)
+    except Exception as e:
+        # 'failed': True marca explicitamente que este NÃO é um resultado válido.
+        # calculate_composite_score e calculate_concordance excluem esses
+        # analisadores do cálculo em vez de tratar o score 50 como neutro real.
+        traceback.print_exc()
+        return {
+            'score': 50,
+            'failed': True,
+            'details': {'metrics': {}, 'error': str(e)},
+            'findings': [f'Erro na análise: {str(e)}']
+        }
+
+
+def warmup_models():
+    """
+    Carrega os modelos neurais e o CLIP antes da primeira requisição. Sem isso o
+    download/carregamento (centenas de MB) acontecia dentro do primeiro upload.
+    Sem as dependências instaladas não faz nada. Os locks dos analisadores fazem
+    uma requisição que chegue durante o aquecimento esperar em vez de falhar.
+    """
+    from analyzers.neural_analyzer import warmup_neural
+    from analyzers.clip_analyzer import warmup_clip
+    for name, fn in (('neural', warmup_neural), ('clip', warmup_clip)):
+        try:
+            started = time.time()
+            if fn():
+                print(f"[Spectra] Modelo {name} pronto em {time.time() - started:.1f}s")
+        except Exception:
+            traceback.print_exc()
 
 
 def model_status():
@@ -334,6 +372,13 @@ def generate_summary(score, verdict, confidence, analyses):
     }
 
 
+@app.errorhandler(413)
+def too_large(_e):
+    # O Flask responde 413 em HTML; a interface espera JSON com 'error'.
+    limit_mb = app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+    return jsonify({'success': False, 'error': f'O arquivo excede o limite de {limit_mb} MB.'}), 413
+
+
 @app.route('/')
 def index():
     return send_from_directory('static', 'index.html')
@@ -398,20 +443,16 @@ def analyze():
             ('artifacts', analyze_artifacts, original_path),
         ]
 
-        for key, func, path in analyzer_configs:
-            try:
-                analyses[key] = func(path)
-            except Exception as e:
-                # 'failed': True marca explicitamente que este NÃO é um resultado válido.
-                # calculate_composite_score e calculate_concordance excluem esses
-                # analisadores do cálculo em vez de tratar o score 50 como neutro real.
-                analyses[key] = {
-                    'score': 50,
-                    'failed': True,
-                    'details': {'metrics': {}, 'error': str(e)},
-                    'findings': [f'Erro na análise: {str(e)}']
-                }
-                traceback.print_exc()
+        # Duas filas em paralelo: os modelos de deep learning (torch libera o GIL
+        # durante a inferência) e os analisadores forenses. Cada fila continua
+        # sequencial, então o pico de memória dos forenses não se soma.
+        deep = [c for c in analyzer_configs if c[0] in DEEP_ANALYZERS]
+        forensic = [c for c in analyzer_configs if c[0] not in DEEP_ANALYZERS]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            deep_future = pool.submit(lambda: [(k, _run_analyzer(f, p)) for k, f, p in deep])
+            for key, func, path in forensic:
+                analyses[key] = _run_analyzer(func, path)
+            analyses.update(dict(deep_future.result()))
 
         _sanitize_analysis_errors(analyses, original_path)
 

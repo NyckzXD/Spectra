@@ -169,6 +169,14 @@ def _init_neural_engines():
         _initialization_done = True
 
 
+def warmup_neural() -> bool:
+    """Carrega os motores no startup (sem dependências instaladas, não faz nada)."""
+    if not all(importlib.util.find_spec(m) is not None for m in ('torch', 'transformers')):
+        return False
+    _init_neural_engines()
+    return any(eng['model'] is not None for eng in _engines.values())
+
+
 def get_neural_status() -> dict:
     """Estado dos motores neurais para /api/health (não força o carregamento)."""
     deps = all(importlib.util.find_spec(m) is not None for m in ('torch', 'transformers'))

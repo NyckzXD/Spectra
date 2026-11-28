@@ -3,3 +3,7 @@
 __pycache__/
 dataset/
 *.npz
+uploads/
+test_samples/
+.pytest_cache/
+.ruff_cache/

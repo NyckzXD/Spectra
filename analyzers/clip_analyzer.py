@@ -77,6 +77,17 @@ def _try_load_clip():
         return _clip_load_error is None
 
 
+def warmup_clip() -> bool:
+    """Carrega o CLIP e os protótipos no startup (sem dependências, não faz nada)."""
+    if not all(importlib.util.find_spec(m) is not None for m in ('torch', 'open_clip')):
+        return False
+    if not _try_load_clip():
+        return False
+    if _load_prototypes() is None:
+        _get_text_features()
+    return True
+
+
 def get_clip_status() -> dict:
     """Estado do CLIP para /api/health (não força o carregamento)."""
     deps = all(importlib.util.find_spec(m) is not None for m in ('torch', 'open_clip'))
