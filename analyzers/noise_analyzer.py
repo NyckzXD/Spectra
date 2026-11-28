@@ -4,6 +4,8 @@ import numpy as np
 from scipy import stats, ndimage
 from PIL import Image
 
+from ._signals import Signals
+
 
 def analyze_noise(image_path: str) -> dict:
     """
@@ -123,42 +125,41 @@ def analyze_noise(image_path: str) -> dict:
         metrics['avg_autocorrelation'] = round(avg_autocorr, 4)
 
         # --- 4. Symmetrical Calibrated Scoring Model ---
-        score = 50.0
+        sig = Signals(50.0)
 
         # Poisson-Gaussian model: Real cameras show positive correlation between light and noise
         if poisson_corr > 0.30:
-            score -= 22  # Strong real sensor signature
+            sig.add(-22, "Ruído cresce com o brilho (modelo Poisson-Gaussiano forte, típico de sensor)")
         elif poisson_corr > 0.15:
-            score -= 12  # Moderate real camera indicator
+            sig.add(-12, "Ruído cresce moderadamente com o brilho (compatível com sensor)")
         elif poisson_corr < -0.10:
-            score += 18  # Non-physical noise behavior (AI signature)
+            sig.add(18, "Ruído diminui com o brilho — comportamento fisicamente implausível")
         elif poisson_corr < 0.03:
-            score += 8   # Neutral/Flat noise distribution
+            sig.add(8, "Ruído não varia com o brilho (sem assinatura Poisson-Gaussiana)")
 
         # Channel Correlation: Real Bayer sensors correlate R, G, B noise between 0.35 and 0.85
         if 0.35 <= avg_channel_corr <= 0.85:
-            score -= 12  # Real Bayer sensor demosaicing
+            sig.add(-12, "Correlação de ruído entre canais RGB compatível com demosaicing Bayer")
         elif avg_channel_corr < 0.15:
-            score += 15  # Synthetic independent channel synthesis
+            sig.add(15, "Ruído dos canais RGB quase independente entre si")
         elif avg_channel_corr > 0.96:
-            score += 12  # Artificial exact monochrome noise injection
+            sig.add(12, "Ruído praticamente idêntico nos três canais (monocromático)")
 
         # Noise Magnitude: Unnaturally zero noise vs realistic sensor grain
         if avg_std < 0.8:
-            score += 16  # Overly pristine / smooth AI generation
+            sig.add(16, "Ruído quase ausente — imagem excessivamente limpa")
         elif avg_std < 1.4:
-            score += 8
+            sig.add(8, "Ruído de baixa intensidade")
         elif 2.5 <= avg_std <= 8.0:
-            score -= 8   # Typical natural camera ISO noise
+            sig.add(-8, "Intensidade de ruído típica de granulação de sensor")
 
         # Spatial Autocorrelation: Diffusion artifacts often introduce spatial blur correlation
         if avg_autocorr > 0.45:
-            score += 12  # Unnatural spatial blur / VAE residual
+            sig.add(12, "Ruído espacialmente correlacionado (residual suavizado)")
         elif avg_autocorr < 0.12:
-            score -= 6   # True random sensor shot noise
+            sig.add(-6, "Ruído espacialmente aleatório, como ruído de disparo do sensor")
 
-        # Clamp score to [0, 100]
-        final_score = int(round(min(max(score, 0), 100)))
+        final_score = sig.score
 
         # --- Visualization: High-contrast noise map ---
         noise_norm = (gray_noise - gray_noise.min()) / (gray_noise.max() - gray_noise.min() + 1e-6)
@@ -171,7 +172,8 @@ def analyze_noise(image_path: str) -> dict:
 
         return {
             'score': final_score,
-            'details': {'metrics': metrics},
+            'findings': sig.findings(),
+            'details': {'metrics': metrics, 'signals': sig.as_details()},
             'visualization': img_str
         }
 

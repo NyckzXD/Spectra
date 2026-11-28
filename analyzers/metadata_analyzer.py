@@ -20,9 +20,31 @@ UNAMBIGUOUS_AI_TAGS = [
     'craiyon', 'leonardo.ai', 'leonardo ai', 'playground ai', 'ideogram',
     'copilot designer', 'bing image creator', 'nightcafe', 'artbreeder',
     'kling ai', 'recraft ai',
-    'steps:', 'sampler:', 'cfg scale:', 'seed:', 'negative prompt:',
-    'lora:', 'embedding:', 'vae:', 'clip skip'
 ]
+
+# Rótulos de parâmetros de geração (formato do A1111/Forge: "Steps: 30, Sampler: ...").
+# Um rótulo sozinho não prova nada (legendas e receitas também têm "Steps:"),
+# então só conta quando pelo menos MIN_PARAM_TOKENS aparecem juntos.
+GENERATION_PARAM_TOKENS = [
+    'steps:', 'sampler:', 'cfg scale:', 'seed:', 'negative prompt:', 'model hash:',
+    'denoising strength:', 'clip skip:', 'lora:', 'vae:', 'schedule type:',
+]
+MIN_PARAM_TOKENS = 3
+
+# Valores IPTC DigitalSourceType que declaram mídia gerada por algoritmo/IA.
+# O nome do campo ('digitalsourcetype') NÃO é sinal: fotos de câmera também o
+# usam, com o valor 'digitalCapture'. Só o valor importa.
+IPTC_AI_SOURCE_TYPES = [
+    'compositewithtrainedalgorithmicmedia',
+    'trainedalgorithmicmedia',
+    'algorithmicmedia',
+]
+
+# Campos guardados para exibição são cortados em 500 caracteres, mas a busca de
+# assinaturas usa até SCAN_LIMIT: pacotes XMP são longos e o DigitalSourceType
+# costuma ficar depois do caractere 500.
+DISPLAY_LIMIT = 500
+SCAN_LIMIT = 50_000
 
 # Termos ambíguos: palavras/nomes comuns que só devem contar quando aparecem em
 # campos TÉCNICOS/ESTRUTURAIS (Software, Make, Model, parameters, workflow),
@@ -55,7 +77,7 @@ def analyze_metadata(image_path: str) -> dict:
     Returns: {'score': int, 'has_signal': bool, 'findings': [str], 'details': {'metadata': {key: value}}}
     """
     try:
-        metadata = {}
+        raw = {}
         with Image.open(image_path) as img:
             info = img.getexif()
 
@@ -63,20 +85,26 @@ def analyze_metadata(image_path: str) -> dict:
                 for tag, value in info.items():
                     decoded = TAGS.get(tag, tag)
                     try:
-                        metadata[decoded] = str(value)[:500]
+                        raw[decoded] = str(value)[:SCAN_LIMIT]
                     except Exception:
-                        metadata[decoded] = '<unreadable>'
+                        raw[decoded] = '<unreadable>'
 
-            # Check regular info dict (PNG tEXt chunks, etc.)
+            # Check regular info dict (PNG tEXt chunks, XMP, etc.)
             for k, v in img.info.items():
                 try:
-                    metadata[str(k)] = str(v)[:500]
+                    raw[str(k)] = str(v)[:SCAN_LIMIT]
                 except Exception:
-                    metadata[str(k)] = '<unreadable>'
+                    raw[str(k)] = '<unreadable>'
+
+        metadata = {k: v[:DISPLAY_LIMIT] for k, v in raw.items()}
+        raw_lower_keys = {str(k).lower(): v for k, v in raw.items()}
 
         findings = []
         score = 50
         has_signal = False
+        # Assinatura explícita de IA (gerador nomeado, parâmetros de geração ou
+        # IPTC de mídia algorítmica). app.py usa como piso do score composto.
+        explicit_ai = False
 
         # Photo editors
         editors = ['photoshop', 'gimp', 'lightroom', 'affinity', 'canva',
@@ -95,10 +123,10 @@ def analyze_metadata(image_path: str) -> dict:
         else:
             # meta_str_full: usado apenas para achar termos INEQUÍVOCOS (nomes compostos,
             # parâmetros com pontuação) que não geram falso positivo em texto livre.
-            meta_str_full = str(metadata).lower()
+            meta_str_full = str(raw).lower()
             # meta_str_technical: exclui campos de texto livre (descrições/legendas/autoria)
             # e é o único lugar onde termos AMBÍGUOS (palavras comuns) são buscados.
-            meta_str_technical = _build_scan_string(metadata)
+            meta_str_technical = _build_scan_string(raw)
 
             # 1. Check for explicit AI generator signatures
             found_ai = False
@@ -106,9 +134,22 @@ def analyze_metadata(image_path: str) -> dict:
                 if tag in meta_str_full:
                     score = 98
                     has_signal = True
+                    explicit_ai = True
                     findings.append(f"Assinatura de gerador AI detectada nos metadados: '{tag}'")
                     found_ai = True
                     break
+
+            if not found_ai:
+                params = [t for t in GENERATION_PARAM_TOKENS if t in meta_str_full]
+                if len(params) >= MIN_PARAM_TOKENS:
+                    score = 96
+                    has_signal = True
+                    explicit_ai = True
+                    findings.append(
+                        "Parâmetros de geração de IA nos metadados: "
+                        + ", ".join(t.rstrip(':') for t in params[:4])
+                    )
+                    found_ai = True
 
             if not found_ai:
                 for tag in AMBIGUOUS_AI_TAGS:
@@ -123,30 +164,29 @@ def analyze_metadata(image_path: str) -> dict:
 
             # 2. Check for AI prompt/workflow structures in PNG text chunks
             if not found_ai:
-                prompt_keys = ['parameters', 'prompt', 'workflow', 'comment', 'description']
+                prompt_keys = ['parameters', 'prompt', 'workflow', 'comment', 'description', 'usercomment']
                 for key in prompt_keys:
-                    if key in metadata:
-                        val = str(metadata[key]).lower()
+                    if key in raw_lower_keys:
+                        val = str(raw_lower_keys[key]).lower()
                         workflow_indicators = ['sampler', 'cfg', 'steps', 'seed', 'negative',
                                                'checkpoint', 'lora', 'scheduler', 'denoise']
                         matches = sum(1 for ind in workflow_indicators if ind in val)
                         if matches >= 3:
                             score = 95
                             has_signal = True
+                            explicit_ai = True
                             findings.append(f"Parâmetros de geração de IA detectados no campo '{key}'")
                             found_ai = True
                             break
 
             # 3. Check C2PA / Content Credentials & IPTC AI markers
             if not found_ai:
-                xmp_ai_markers = ['digitalsourcetype', 'trainedalgorithmicmedia',
-                                  'compositewithtrained', 'algorithmicmedia',
-                                  'iptc:digitalsourcetype']
-                for marker in xmp_ai_markers:
+                for marker in IPTC_AI_SOURCE_TYPES:
                     if marker in meta_str_full:
                         score = 92
                         has_signal = True
-                        findings.append(f"Marcador IPTC/XMP de mídia algorítmica: '{marker}'")
+                        explicit_ai = True
+                        findings.append(f"Marcador IPTC DigitalSourceType de mídia algorítmica: '{marker}'")
                         found_ai = True
                         break
 
@@ -195,6 +235,7 @@ def analyze_metadata(image_path: str) -> dict:
         return {
             'score': min(max(int(score), 0), 100),
             'has_signal': has_signal,
+            'explicit_ai_signature': explicit_ai,
             'findings': findings if findings else ['Análise de metadados concluída'],
             'details': {'metadata': metadata}
         }

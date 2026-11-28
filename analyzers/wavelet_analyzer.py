@@ -4,6 +4,8 @@ import numpy as np
 from scipy import ndimage, stats
 from PIL import Image
 
+from ._signals import Signals
+
 
 def _compute_detail_scales(gray: np.ndarray):
     """
@@ -155,43 +157,43 @@ def analyze_wavelet(image_path: str) -> dict:
         metrics['fine_detail_tail_ratio'] = round(tail_ratio, 4)
 
         # --- 6. Symmetrical Calibrated Scoring Model ---
-        score = 50.0
+        sig = Signals(50.0)
 
         # Kurtosis of fine detail: HIGH → real sensor noise + sparse edges
         if kurt_d0 > 8.0:
-            score -= 20  # Strongly leptokurtic — real sensor / optical edge signature
+            sig.add(-20, "Detalhe fino com caudas pesadas (kurtose alta, típica de sensor e bordas ópticas)")
         elif kurt_d0 > 4.0:
-            score -= 10  # Moderately leptokurtic
+            sig.add(-10, "Detalhe fino com kurtose moderadamente alta")
         elif kurt_d0 < 1.5:
-            score += 18  # Near-Gaussian detail — synthetic VAE/UNet smoothing
+            sig.add(18, "Detalhe fino quase gaussiano (padrão de suavização sintética)")
         elif kurt_d0 < 2.5:
-            score += 8
+            sig.add(8, "Detalhe fino com kurtose baixa")
 
         # Cross-scale energy ratio: natural 1/f² decay range
         if 3.5 <= e01_ratio <= 18.0:
-            score -= 10  # Natural energy pyramid decay
+            sig.add(-10, "Energia decai entre escalas como em cenas naturais")
         elif e01_ratio < 1.8:
-            score += 12  # Abnormally flat (diffusion noise floor artifact)
+            sig.add(12, "Energia quase igual entre escalas fina e média (decaimento anormal)")
         elif e01_ratio > 40.0:
-            score += 6   # Over-sharpened (AI post-processing artifact)
+            sig.add(6, "Excesso de energia na escala fina (possível nitidez artificial)")
 
         # Spatial heterogeneity: natural depth/focus variation
         if spatial_cv > 0.90:
-            score -= 12  # High variance → natural multi-plane scene
+            sig.add(-12, "Detalhe muito variável entre regiões (foco e profundidade naturais)")
         elif spatial_cv > 0.55:
-            score -= 5
+            sig.add(-5, "Detalhe variável entre regiões")
         elif spatial_cv < 0.25:
-            score += 14  # Homogeneous → synthetic flat composition
+            sig.add(14, "Detalhe distribuído de forma homogênea por toda a imagem")
         elif spatial_cv < 0.40:
-            score += 6
+            sig.add(6, "Detalhe pouco variável entre regiões")
 
         # Tail ratio: heavy-tailed = real edges + sensor noise outliers
         if tail_ratio > 18.0:
-            score -= 8   # Heavy-tailed outliers (natural edge structure)
+            sig.add(-8, "Muitos picos extremos no detalhe fino (bordas e ruído naturais)")
         elif tail_ratio < 7.0:
-            score += 10  # Light tails (AI-smoothed fine detail)
+            sig.add(10, "Poucos picos extremos no detalhe fino (detalhe suavizado)")
 
-        final_score = int(round(min(max(score, 0), 100)))
+        final_score = sig.score
 
         # --- Visualization: fine detail (d0) heatmap ---
         d0_abs = np.abs(d0)
@@ -216,8 +218,10 @@ def analyze_wavelet(image_path: str) -> dict:
 
         return {
             'score': final_score,
+            'findings': sig.findings(),
             'details': {
-                'metrics': metrics
+                'metrics': metrics,
+                'signals': sig.as_details(),
             },
             'visualization': img_str
         }

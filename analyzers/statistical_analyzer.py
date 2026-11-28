@@ -1,6 +1,8 @@
 import numpy as np
 from PIL import Image
 
+from ._signals import Signals
+
 
 def analyze_statistical(image_path: str) -> dict:
     """
@@ -142,42 +144,44 @@ def analyze_statistical(image_path: str) -> dict:
         metrics['glcm_energy'] = round(glcm_energy, 6)
 
         # --- 5. Symmetrical Calibrated Scoring Model ---
-        score = 50.0
+        sig = Signals(50.0)
 
         # Benford's Law adherence: Natural gradients adhere closely (benford_dev < 0.04, corr > 0.98)
         if benford_dev < 0.030 and benford_corr > 0.985:
-            score -= 16  # Authentic natural gradient physics
+            sig.add(-16, "Gradientes aderem fortemente à Lei de Benford")
         elif benford_dev < 0.050 and benford_corr > 0.96:
-            score -= 8
+            sig.add(-8, "Gradientes aderem à Lei de Benford")
         elif benford_dev > 0.12 or benford_corr < 0.90:
-            score += 16  # Synthetic gradient disruption
+            sig.add(16, "Gradientes se desviam fortemente da Lei de Benford")
         elif benford_dev > 0.08:
-            score += 8
+            sig.add(8, "Gradientes se desviam da Lei de Benford")
 
         # Saturation Dynamics: AI models often exhibit extreme cinematic saturation profiles
         if sat_p90 > 0.85 and sat_mean > 0.55:
-            score += 14  # Non-physical hyper-saturation profile
+            sig.add(14, "Saturação de cor extrema na maior parte da imagem")
         elif sat_p90 < 0.65 and sat_mean < 0.35:
-            score -= 10  # Natural optical sensor color dynamics
+            sig.add(-10, "Saturação de cor moderada, típica de captura óptica")
 
         # GLCM Homogeneity vs Contrast: Overly smooth/plastic AI textures
         if glcm_homogeneity > 0.75 and glcm_energy > 0.015:
-            score += 14  # Overly smooth synthetic texture
+            sig.add(14, "Textura muito homogênea e lisa (GLCM)")
         elif glcm_contrast > 25.0:
-            score -= 8   # Authentic fine natural surface texture
+            sig.add(-8, "Textura fina com alto contraste local (GLCM)")
 
         # Entropy balance
         if avg_entropy > 7.5:
-            score -= 6   # Rich optical information depth
+            sig.add(-6, "Entropia de canal alta (ampla variedade tonal)")
         elif avg_entropy < 6.0:
-            score += 10  # Quantized/reduced synthetic dynamic range
+            sig.add(10, "Entropia de canal baixa (faixa tonal reduzida)")
 
-        final_score = int(round(min(max(score, 0), 100)))
+        final_score = sig.score
 
         return {
             'score': final_score,
+            'findings': sig.findings(),
             'details': {
                 'metrics': metrics,
+                'signals': sig.as_details(),
                 'benford_actual': actual_probs.tolist(),
                 'benford_expected': expected_probs.tolist()
             },

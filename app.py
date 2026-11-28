@@ -33,6 +33,9 @@ MIN_LUMINANCE_STD = 1.0    # imagem praticamente de cor única (sem conteúdo an
 SCORED_ANALYZERS = ('neural', 'clip', 'noise', 'statistical', 'wavelet')
 MIN_SCORED_ANALYZERS = 3
 
+# Score mínimo quando os metadados trazem uma assinatura explícita de IA.
+AI_SIGNATURE_FLOOR = 85
+
 
 class InvalidImageError(ValueError):
     """Upload rejeitado. A mensagem é segura para mostrar ao usuário."""
@@ -168,10 +171,16 @@ def calculate_composite_score(analyses):
             total_score += weight * analyses[key]['score']
             total_weight += weight
 
-    if total_weight > 0:
-        composite = total_score / total_weight
-        return int(round(min(max(composite, 0), 100)))
-    return 50  # fallback inconclusive
+    composite = total_score / total_weight if total_weight > 0 else 50.0  # 50 = inconclusivo
+
+    # Piso para assinatura explícita de IA nos metadados (gerador nomeado,
+    # parâmetros de geração, IPTC trainedAlgorithmicMedia). Metadados podem ser
+    # removidos, mas quase ninguém forja uma assinatura de IA numa foto real;
+    # sem o piso, um neural com 10% e certeza alta derrubava o resultado para ~45.
+    if meta.get('explicit_ai_signature') and not meta.get('failed'):
+        composite = max(composite, AI_SIGNATURE_FLOOR)
+
+    return int(round(min(max(composite, 0), 100)))
 
 
 def calculate_concordance(analyses):
@@ -267,69 +276,25 @@ def generate_summary(score, verdict, confidence, analyses):
             key == 'metadata' or data.get('details', {}).get('metrics')
         )
 
+    # Ordem de prioridade: metadados com sinal, detectores de deep learning e,
+    # por fim, as regras forenses que mais pesaram no score.
     if usable('metadata'):
         meta = analyses['metadata']
-        if meta.get('findings'):
+        if meta.get('has_signal') and meta.get('findings'):
             for f in meta['findings'][:2]:
                 key_findings.append(f)
 
-    if usable('noise'):
-        noise = analyses['noise']
-        metrics = noise.get('details', {}).get('metrics', {})
-        p_corr = metrics.get('poisson_correlation', 0)
-        b_noise = metrics.get('b_noise_std', 0)
-        if p_corr > 0.036:
-            key_findings.append("Ruído com correlação física Poisson-Gaussiana (típico de sensor fotográfico)")
-        elif p_corr < -0.05:
-            key_findings.append("Distribuição de ruído não-física (indicador de síntese algorítmica)")
-        if b_noise >= 8.087:
-            key_findings.append("Desvio-padrão do canal azul elevado — padrão consistente com síntese algorítmica")
-
-    if usable('spectral'):
-        spec = analyses['spectral']
-        metrics = spec.get('details', {}).get('metrics', {})
-        alpha = metrics.get('spectral_slope_alpha')
-        r2 = metrics.get('power_law_fit_r2')
-        hf_lf = metrics.get('hf_lf_energy_ratio')
-        # Só anomalias extremas viram achado (mesmos limiares do spectral_analyzer).
-        if alpha is not None and (alpha < 0.55 or alpha > 1.90):
-            key_findings.append("Decaimento espectral de Fourier fisicamente implausível (fora da lei 1/f)")
-        elif r2 is not None and r2 < 0.82:
-            key_findings.append("Espectro de Fourier fragmentado, sem aderência à lei de potência")
-        elif hf_lf is not None and hf_lf < 0.005:
-            key_findings.append("Energia de alta frequência quase ausente — imagem excessivamente suavizada")
-
-    if usable('statistical'):
-        stat = analyses['statistical']
-        metrics = stat.get('details', {}).get('metrics', {})
-        r_entropy = metrics.get('r_entropy', 0)
-        g_entropy = metrics.get('g_entropy', 0)
-        avg_entropy = metrics.get('avg_entropy', 0)
-        benford_corr = metrics.get('benford_correlation', 1.0)
-        benford_dev = metrics.get('benford_deviation', 0)
-        if r_entropy >= 7.104 and g_entropy >= 7.038:
-            key_findings.append("Entropia dos canais RGB alta e equilibrada — padrão de imagem fotográfica natural (AUC=0.847)")
-        else:
-            key_findings.append("Entropia de canal reduzida — frequente em imagens sintéticas (limiar calibrado)")
-        if benford_dev >= 0.137:
-            key_findings.append("Desvio da Lei de Benford acima do limiar calibrado — indicador de síntese algorítmica")
-        elif benford_corr > 0.973:
-            key_findings.append("Gradientes aderem à Lei de Benford natural de superfícies físicas")
-
-    if usable('wavelet'):
-        wav = analyses['wavelet']
-        metrics = wav.get('details', {}).get('metrics', {})
-        kurt_fine = metrics.get('kurtosis_fine', 3.0)
-        spatial_cv = metrics.get('spatial_detail_cv', 0.5)
-        tail_ratio = metrics.get('fine_detail_tail_ratio', 10.0)
-        if kurt_fine > 8.0:
-            key_findings.append("Kurtose elevada nos coeficientes de detalhe fino — assinatura de ruído de sensor fotográfico")
-        elif kurt_fine < 1.5:
-            key_findings.append("Coeficientes de detalhe fino quasi-Gaussianos — padrão de suavização sintética (VAE/UNet)")
-        if spatial_cv < 0.25:
-            key_findings.append("Distribuição espacial de detalhe homogênea — composição sintética detectada")
-        elif spatial_cv > 0.90:
-            key_findings.append("Alta variância espacial de detalhe — variação natural de foco e profundidade de campo")
+    if usable('neural'):
+        neural_data = analyses['neural']
+        n_metrics = neural_data.get('details', {}).get('metrics', {})
+        ai_prob = n_metrics.get('probabilidade_ai', 0.5)
+        real_prob = n_metrics.get('probabilidade_real', 0.5)
+        model_name = n_metrics.get('modelo_pretreinado') or (
+            'ensemble de 2 modelos' if 'motor_1_modelo' in n_metrics else 'Hugging Face')
+        if ai_prob >= 0.70:
+            key_findings.append(f"Detector Neural ({model_name}) identificou padrões de geração sintética com probabilidade de {ai_prob:.1%}")
+        elif real_prob >= 0.70:
+            key_findings.append(f"Detector Neural ({model_name}) classificou como foto autêntica com probabilidade de {real_prob:.1%}")
 
     if usable('clip'):
         clip_data = analyses['clip']
@@ -342,19 +307,21 @@ def generate_summary(score, verdict, confidence, analyses):
         elif diff < -0.04:
             key_findings.append(f"Embedding CLIP posicionado na região de fotografias reais no espaço latente {mode_label}")
 
-    if usable('neural'):
-        neural_data = analyses['neural']
-        n_metrics = neural_data.get('details', {}).get('metrics', {})
-        ai_prob = n_metrics.get('probabilidade_ai', 0.5)
-        real_prob = n_metrics.get('probabilidade_real', 0.5)
-        model_name = n_metrics.get('modelo_pretreinado', 'Vision Transformer (HF)')
-        if ai_prob >= 0.70:
-            key_findings.append(f"Detector Neural ({model_name}) identificou padrões de geração sintética com probabilidade de {ai_prob:.1%}")
-        elif real_prob >= 0.70:
-            key_findings.append(f"Detector Neural ({model_name}) classificou como foto autêntica com probabilidade de {real_prob:.1%}")
+    # Regras forenses: os próprios analisadores registram quais regras dispararam
+    # (analyzers/_signals.py), então o texto sempre corresponde ao que mexeu no
+    # score — antes app.py repetia limiares diferentes dos usados no cálculo.
+    forensic = []
+    for key in ('noise', 'statistical', 'wavelet'):
+        if usable(key):
+            for s in analyses[key].get('details', {}).get('signals', []):
+                forensic.append((abs(s['delta']), s['text']))
+    forensic.sort(key=lambda item: -item[0])
+    key_findings.extend(text for _, text in forensic[:3])
 
-    if usable('artifacts') and analyses['artifacts'].get('score', 50) > 50:
-        key_findings.append("Artefatos de borda/textura extremamente uniformes (analisador informativo)")
+    for key in ('spectral', 'artifacts'):
+        if usable(key):
+            for s in analyses[key].get('details', {}).get('signals', []):
+                key_findings.append(f"{s['text']} (analisador informativo)")
 
     if confidence == 'high':
         summary_parts.append("Os analisadores forenses estão em forte concordância técnica.")
@@ -461,7 +428,9 @@ def analyze():
         confidence, agreement = calculate_concordance(analyses)
 
         warnings = []
-        insufficient = len(scored_ok) < MIN_SCORED_ANALYZERS
+        explicit_ai = bool(analyses.get('metadata', {}).get('explicit_ai_signature'))
+        # Com assinatura explícita de IA o veredito se sustenta pelos metadados.
+        insufficient = len(scored_ok) < MIN_SCORED_ANALYZERS and not explicit_ai
         if insufficient:
             # Poucos analisadores válidos: um número aqui seria quase aleatório.
             score = 50

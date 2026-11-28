@@ -2,6 +2,8 @@ import numpy as np
 from scipy import ndimage
 from PIL import Image
 
+from ._signals import Signals
+
 
 def analyze_artifacts(image_path: str) -> dict:
     """
@@ -111,22 +113,24 @@ def analyze_artifacts(image_path: str) -> dict:
         # bônus do grid JPEG media o formato do arquivo, não a origem.
         # Agora o score parte de 50 (neutro) e só sobe em casos extremos.
         # Este analisador é INFORMATIVO (peso 0 no composto) até ser recalibrado.
-        score = 50.0
+        sig = Signals(50.0)
 
         if edge_cv < 0.20:
-            score += 10  # Nitidez de bordas uniformemente constante
+            sig.add(10, "Nitidez de bordas uniformemente constante")
         if contrast_cv < 0.10:
-            score += 8   # Cena sem nenhuma variação de contraste entre regiões
+            sig.add(8, "Nenhuma variação de contraste entre regiões da cena")
         if edge_orientation_entropy < 3.5:
-            score += 8   # Orientações de borda fortemente enviesadas
+            sig.add(8, "Orientações de borda fortemente enviesadas")
 
-        final_score = int(round(min(max(score, 0), 100)))
+        final_score = sig.score
 
         return {
             'score': final_score,
             'informational': True,
+            'findings': sig.findings(),
             'details': {
-                'metrics': metrics
+                'metrics': metrics,
+                'signals': sig.as_details(),
             }
         }
 

@@ -4,6 +4,8 @@ import numpy as np
 from scipy import stats
 from PIL import Image
 
+from ._signals import Signals
+
 
 def vectorized_viridis(normalized):
     """Vectorized viridis-like colormap for spectral visualization."""
@@ -147,16 +149,16 @@ def analyze_spectral(image_path: str) -> dict:
         # claramente fora do padrão físico. As métricas continuam sendo expostas.
         # Este analisador é INFORMATIVO (peso 0 no composto) até ser recalibrado
         # com um dataset maior e equilibrado em formato/resolução.
-        score = 50.0
+        sig = Signals(50.0)
 
         if alpha < 0.55 or alpha > 1.90:
-            score += 15  # Decaimento espectral fisicamente implausível
+            sig.add(15, "Decaimento espectral de Fourier fisicamente implausível (fora da lei 1/f)")
         if r_squared < 0.82:
-            score += 12  # Espectro fragmentado, sem lei de potência
+            sig.add(12, "Espectro de Fourier fragmentado, sem aderência à lei de potência")
         if hf_lf_ratio < 0.005:
-            score += 10  # Imagem excessivamente suavizada
+            sig.add(10, "Energia de alta frequência quase ausente — imagem excessivamente suavizada")
 
-        final_score = int(round(min(max(score, 0), 100)))
+        final_score = sig.score
 
         # --- Visualization: 2D Log-Magnitude Spectrum ---
         log_mag_vis = 20 * np.log(amp + 1)
@@ -179,7 +181,9 @@ def analyze_spectral(image_path: str) -> dict:
         return {
             'score': final_score,
             'informational': True,
+            'findings': sig.findings(),
             'details': {
+                'signals': sig.as_details(),
                 'metrics': {
                     'spectral_slope_alpha': round(alpha, 4),
                     'power_law_fit_r2': round(r_squared, 4),
