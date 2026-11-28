@@ -21,9 +21,98 @@ ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'bmp', 'tiff'}
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
+# Limite de pixels: o tamanho do arquivo não protege a memória. Um PNG de 140 KB
+# com 12000x12000 px consumia ~10 GB de RAM ao passar pelos analisadores.
+# 50 MP cobre câmeras de até 8000x6000. Ajustável via SPECTRA_MAX_MEGAPIXELS.
+MAX_PIXELS = int(float(os.environ.get('SPECTRA_MAX_MEGAPIXELS', '50')) * 1_000_000)
+MIN_SIDE = 64              # abaixo disso não há informação forense suficiente
+MIN_LUMINANCE_STD = 1.0    # imagem praticamente de cor única (sem conteúdo analisável)
+
+# Analisadores que entram no score composto (spectral/artifacts são informativos).
+# Com menos de MIN_SCORED_ANALYZERS válidos o veredito vira "análise insuficiente".
+SCORED_ANALYZERS = ('neural', 'clip', 'noise', 'statistical', 'wavelet')
+MIN_SCORED_ANALYZERS = 3
+
+
+class InvalidImageError(ValueError):
+    """Upload rejeitado. A mensagem é segura para mostrar ao usuário."""
+
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def validate_image(path):
+    """
+    Valida o arquivo ANTES de rodar os analisadores e devolve (formato, (w, h), modo).
+
+    - Recusa arquivos que não são imagem ou estão truncados/corrompidos
+      (img.load() decodifica tudo; antes um JPEG truncado passava e 7 de 8
+      analisadores falhavam, mas a resposta ainda trazia um veredito).
+    - Recusa imagens acima de MAX_PIXELS (lido do cabeçalho, sem decodificar).
+    - Recusa imagens minúsculas ou de cor única, que antes recebiam score de IA
+      (uma imagem lisa saía com 81, "Suspeito — Tendência IA").
+    """
+    try:
+        with Image.open(path) as img:
+            image_format = img.format or 'Unknown'
+            width, height = img.size
+            mode = img.mode
+
+            if width * height > MAX_PIXELS:
+                raise InvalidImageError(
+                    f'Imagem muito grande: {width}x{height} px '
+                    f'(limite de {MAX_PIXELS // 1_000_000} megapixels).'
+                )
+            if min(width, height) < MIN_SIDE:
+                raise InvalidImageError(
+                    f'Imagem muito pequena: {width}x{height} px '
+                    f'(mínimo de {MIN_SIDE} px em cada lado).'
+                )
+
+            img.load()
+            thumb = img.convert('L')
+            thumb.thumbnail((256, 256))
+            luminance_std = float(np.std(np.asarray(thumb, dtype=np.float32)))
+    except InvalidImageError:
+        raise
+    except Exception as e:
+        raise InvalidImageError('O arquivo não é uma imagem válida ou está corrompido/incompleto.') from e
+
+    if luminance_std < MIN_LUMINANCE_STD:
+        raise InvalidImageError(
+            'A imagem é praticamente de uma cor só e não tem conteúdo suficiente para análise forense.'
+        )
+
+    return image_format, (width, height), mode
+
+
+def _sanitize_error(text, path):
+    """Remove caminhos do servidor de mensagens de erro que vão para o cliente."""
+    text = str(text)
+    for secret in (path, UPLOAD_FOLDER, os.path.dirname(os.path.abspath(__file__))):
+        if secret:
+            text = text.replace(secret, '<arquivo>')
+            text = text.replace(secret.replace('\\', '\\\\'), '<arquivo>')
+    return text
+
+
+def _sanitize_analysis_errors(analyses, path):
+    for data in analyses.values():
+        if not data.get('failed'):
+            continue
+        details = data.get('details') or {}
+        if 'error' in details:
+            details['error'] = _sanitize_error(details['error'], path)
+        if data.get('findings'):
+            data['findings'] = [_sanitize_error(f, path) for f in data['findings']]
+
+
+def model_status():
+    """Estado dos modelos de deep learning, sem forçar o carregamento."""
+    from analyzers.neural_analyzer import get_neural_status
+    from analyzers.clip_analyzer import get_clip_status
+    return {'neural': get_neural_status(), 'clip': get_clip_status()}
 
 
 def calculate_composite_score(analyses):
@@ -285,10 +374,16 @@ def index():
 
 @app.route('/api/health', methods=['GET'])
 def health():
+    models = model_status()
+    # 'degraded' quando a dependência de deep learning não está instalada ou um
+    # modelo já tentou carregar e falhou: o veredito vira só heurística forense.
+    degraded = any(not m['available'] or m['error'] for m in models.values())
     return jsonify({
-        'status': 'ok',
+        'status': 'degraded' if degraded else 'ok',
         'version': '2.2.0-transfer-learning',
-        'analyzers': ['metadata', 'wavelet', 'spectral', 'noise', 'statistical', 'artifacts', 'clip', 'neural']
+        'analyzers': ['metadata', 'wavelet', 'spectral', 'noise', 'statistical', 'artifacts', 'clip', 'neural'],
+        'models': models,
+        'max_megapixels': MAX_PIXELS // 1_000_000,
     })
 
 
@@ -319,10 +414,10 @@ def analyze():
         file.save(original_path)
         file_size = os.path.getsize(original_path)
 
-        with Image.open(original_path) as img:
-            image_format = img.format or 'Unknown'
-            image_size = img.size
-            image_mode = img.mode
+        try:
+            image_format, image_size, image_mode = validate_image(original_path)
+        except InvalidImageError as e:
+            return jsonify({'success': False, 'error': str(e)}), 400
 
         analyses = {}
         analyzer_configs = [
@@ -351,14 +446,40 @@ def analyze():
                 }
                 traceback.print_exc()
 
+        _sanitize_analysis_errors(analyses, original_path)
+
         # Inclui também os analisadores que capturaram o próprio erro e
         # devolveram 'failed': True (ex.: modelo neural não carregado).
         failed_analyzers = [k for k, _, _ in analyzer_configs if analyses.get(k, {}).get('failed')]
+        scored_ok = [k for k in SCORED_ANALYZERS
+                     if k in analyses and not analyses[k].get('failed')]
+        neural_ok = 'neural' in scored_ok
 
         score = calculate_composite_score(analyses)
         verdict, verdict_level = get_verdict(score)
 
         confidence, agreement = calculate_concordance(analyses)
+
+        warnings = []
+        insufficient = len(scored_ok) < MIN_SCORED_ANALYZERS
+        if insufficient:
+            # Poucos analisadores válidos: um número aqui seria quase aleatório.
+            score = 50
+            verdict, verdict_level = 'Inconclusivo (Análise Insuficiente)', 'inconclusive'
+            confidence = 'low'
+            warnings.append(
+                f'Só {len(scored_ok)} analisador(es) do score funcionaram '
+                f'(mínimo {MIN_SCORED_ANALYZERS}); não foi possível emitir um veredito.'
+            )
+        elif not neural_ok:
+            # O detector neural tem 60-72% do peso. Sem ele o resultado vem só de
+            # heurísticas forenses, que no dataset de calibração ficaram perto do acaso.
+            confidence = 'low'
+            warnings.append(
+                'Detector neural indisponível: o resultado se baseia apenas em heurísticas '
+                'forenses, de baixa confiabilidade. Verifique /api/health e instale as '
+                'dependências (pip install -r requirements.txt).'
+            )
 
         summary = generate_summary(score, verdict, confidence, analyses)
 
@@ -381,6 +502,7 @@ def analyze():
             'summary': summary,
             'analyses': analyses,
             'failed_analyzers': failed_analyzers,
+            'warnings': warnings,
             'image_info': {
                 'filename': file.filename,
                 'format': image_format,
@@ -391,9 +513,10 @@ def analyze():
             'processing_time': elapsed
         })
 
-    except Exception as e:
+    except Exception:
+        # Detalhes só no log do servidor: str(e) podia expor caminhos internos.
         traceback.print_exc()
-        return jsonify({'success': False, 'error': f'Erro ao processar imagem: {str(e)}'}), 500
+        return jsonify({'success': False, 'error': 'Erro interno ao processar a imagem.'}), 500
 
     finally:
         if original_path and os.path.exists(original_path):

@@ -1,5 +1,4 @@
 import re
-import traceback
 from PIL import Image
 from PIL.ExifTags import TAGS
 
@@ -56,24 +55,24 @@ def analyze_metadata(image_path: str) -> dict:
     Returns: {'score': int, 'has_signal': bool, 'findings': [str], 'details': {'metadata': {key: value}}}
     """
     try:
-        img = Image.open(image_path)
         metadata = {}
-        info = img.getexif()
+        with Image.open(image_path) as img:
+            info = img.getexif()
 
-        if info:
-            for tag, value in info.items():
-                decoded = TAGS.get(tag, tag)
+            if info:
+                for tag, value in info.items():
+                    decoded = TAGS.get(tag, tag)
+                    try:
+                        metadata[decoded] = str(value)[:500]
+                    except Exception:
+                        metadata[decoded] = '<unreadable>'
+
+            # Check regular info dict (PNG tEXt chunks, etc.)
+            for k, v in img.info.items():
                 try:
-                    metadata[decoded] = str(value)[:500]
+                    metadata[str(k)] = str(v)[:500]
                 except Exception:
-                    metadata[decoded] = '<unreadable>'
-
-        # Check regular info dict (PNG tEXt chunks, etc.)
-        for k, v in img.info.items():
-            try:
-                metadata[str(k)] = str(v)[:500]
-            except Exception:
-                metadata[str(k)] = '<unreadable>'
+                    metadata[str(k)] = '<unreadable>'
 
         findings = []
         score = 50

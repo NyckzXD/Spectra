@@ -1,5 +1,4 @@
 import numpy as np
-from scipy import stats
 from PIL import Image
 
 
@@ -14,15 +13,14 @@ def analyze_statistical(image_path: str) -> dict:
     Returns: {'score': int, 'details': {...}, 'histogram_data': {'r':[], 'g':[], 'b':[]}}
     """
     try:
-        img_rgb = Image.open(image_path).convert('RGB')
-        arr_rgb = np.array(img_rgb)
+        with Image.open(image_path) as src:
+            arr_rgb = np.array(src.convert('RGB'))
         h, w, _ = arr_rgb.shape
 
         metrics = {}
         down_hists = {'r': [], 'g': [], 'b': []}
 
         total_entropy = 0
-        total_kurtosis = 0
 
         # --- 1. Per-Channel Statistics & Histograms ---
         for c, color in enumerate(['r', 'g', 'b']):
@@ -38,36 +36,42 @@ def analyze_statistical(image_path: str) -> dict:
             probs = probs[probs > 0]
             entropy = float(-np.sum(probs * np.log2(probs)))
 
-            kurt = float(stats.kurtosis(channel.ravel()))
-            skew = float(stats.skew(channel.ravel()))
-
             total_entropy += entropy
-            total_kurtosis += kurt
 
             metrics[f'{color}_entropy'] = round(entropy, 4)
             metrics[f'{color}_mean'] = round(float(np.mean(channel)), 2)
             metrics[f'{color}_std'] = round(float(np.std(channel)), 2)
 
         avg_entropy = float(total_entropy / 3.0)
-        avg_kurt = float(total_kurtosis / 3.0)
         metrics['avg_entropy'] = round(avg_entropy, 4)
 
         # --- 2. Scale-Invariant Benford's Law on Image Gradients ---
         # Convert to grayscale
-        gray = 0.299 * arr_rgb[:, :, 0] + 0.587 * arr_rgb[:, :, 1] + 0.114 * arr_rgb[:, :, 2]
-        dy, dx = np.gradient(gray.astype(np.float64))
-        grad_mag = np.hypot(dx, dy)
+        # float32 em vez de float64: a análise roda na resolução original, e em
+        # float64 os arrays intermediários passavam de 2 GB numa foto de 50 MP.
+        gray = (np.float32(0.299) * arr_rgb[:, :, 0] + np.float32(0.587) * arr_rgb[:, :, 1]
+                + np.float32(0.114) * arr_rgb[:, :, 2])
+        dy, dx = np.gradient(gray)
+        grad_mag = np.hypot(dx, dy, out=dx)  # reaproveita o buffer de dx
+        del dx, dy
 
         # First digit analysis with scale invariance (Total Absolute Deviation)
         flat_grad = grad_mag.ravel()
         non_zero_grad = flat_grad[flat_grad >= 1.0]
+        del grad_mag, flat_grad
 
         if len(non_zero_grad) > 500:
-            log10_vals = np.floor(np.log10(non_zero_grad))
-            first_digits = np.floor(non_zero_grad / (10.0 ** log10_vals)).astype(int)
-            first_digits = np.clip(first_digits, 1, 9)
-
-            actual_counts = np.bincount(first_digits, minlength=10)[1:10]
+            # Contagem do primeiro dígito em blocos e em float64: mesmo resultado
+            # do cálculo vetorizado de uma vez, sem os ~6 arrays float64/int64 do
+            # tamanho da imagem (eram ~2 GB de pico numa foto de 48 MP).
+            actual_counts = np.zeros(9, dtype=np.int64)
+            chunk = 1 << 22
+            for start in range(0, len(non_zero_grad), chunk):
+                vals = non_zero_grad[start:start + chunk].astype(np.float64)
+                log10_vals = np.floor(np.log10(vals))
+                first_digits = np.floor(vals / (10.0 ** log10_vals)).astype(np.int64)
+                first_digits = np.clip(first_digits, 1, 9)
+                actual_counts += np.bincount(first_digits, minlength=10)[1:10]
             total_valid = np.sum(actual_counts)
 
             actual_probs = actual_counts / total_valid
@@ -89,10 +93,16 @@ def analyze_statistical(image_path: str) -> dict:
         # --- 3. Color Saturation & Chromatic Physics (HSV analysis) ---
         # Modern diffusion generators (Midjourney v6, SDXL, Flux) produce distinctive
         # non-physical hyper-saturation in highlights and midtones
-        max_c = np.max(arr_rgb, axis=2).astype(np.float32)
-        min_c = np.min(arr_rgb, axis=2).astype(np.float32)
-        delta = max_c - min_c
-        saturation = np.where(max_c > 0, delta / (max_c + 1e-6), 0.0)
+        # Mesmo valor de delta / (max_c + 1e-6) (quando max_c == 0, delta também
+        # é 0), mas com operações in-place em vez de 5 arrays float32 temporários.
+        max_c = np.max(arr_rgb, axis=2)
+        saturation = (max_c - np.min(arr_rgb, axis=2)).astype(np.float32)
+        del arr_rgb, channel  # channel é uma view de arr_rgb
+        denom = max_c.astype(np.float32)
+        del max_c
+        denom += np.float32(1e-6)
+        saturation /= denom
+        del denom
 
         sat_mean = float(np.mean(saturation))
         sat_p90 = float(np.percentile(saturation, 90))
@@ -107,10 +117,12 @@ def analyze_statistical(image_path: str) -> dict:
         gray_uint8 = np.clip((gray / (gray.max() + 1e-6) * 31), 0, 31).astype(np.uint8)
         num_levels = 32
 
-        glcm_h = np.zeros((num_levels, num_levels), dtype=np.int64)
-        left = gray_uint8[:, :-1].ravel()
+        # bincount dá o mesmo resultado de np.add.at, muito mais rápido em imagens grandes.
+        left = gray_uint8[:, :-1].ravel().astype(np.uint16)
         right = gray_uint8[:, 1:].ravel()
-        np.add.at(glcm_h, (left, right), 1)
+        glcm_h = np.bincount(left * num_levels + right,
+                             minlength=num_levels * num_levels).reshape(num_levels, num_levels)
+        del left, right
 
         glcm_sum = glcm_h.sum()
         if glcm_sum > 0:

@@ -31,16 +31,18 @@ def analyze_spectral(image_path: str) -> dict:
     Returns: {'score': int, 'details': {'metrics': {...}}, 'visualization': 'base64string'}
     """
     try:
-        img_rgb = Image.open(image_path).convert('RGB')
-        arr_rgb = np.array(img_rgb, dtype=np.float64)
-        h, w, _ = arr_rgb.shape
+        with Image.open(image_path) as src:
+            img_rgb = src.convert('RGB')
 
-        # Downsample if image is overly large while preserving spectral structure
+        # Downsample if image is overly large while preserving spectral structure.
+        # Reduz ANTES de converter para float64: converter a imagem inteira primeiro
+        # alocava ~24 bytes/pixel (1.2 GB para 50 MP) só para ser descartado.
+        w, h = img_rgb.size
         if max(h, w) > 1536:
             scale = 1536 / max(h, w)
             img_rgb = img_rgb.resize((int(w * scale), int(h * scale)), Image.Resampling.BILINEAR)
-            arr_rgb = np.array(img_rgb, dtype=np.float64)
-            h, w, _ = arr_rgb.shape
+        arr_rgb = np.array(img_rgb, dtype=np.float64)
+        h, w, _ = arr_rgb.shape
 
         # Grayscale luminance
         gray = 0.299 * arr_rgb[:, :, 0] + 0.587 * arr_rgb[:, :, 1] + 0.114 * arr_rgb[:, :, 2]

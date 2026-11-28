@@ -1515,6 +1515,24 @@ canvas.card-visualization {
     font-size: 10px;
     color: var(--text-secondary);
 }
+/* Avisos do servidor no bloco do veredito */
+.verdict-warnings {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-inconclusive);
+    background: var(--color-inconclusive-bg);
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.verdict-warnings p {
+    margin: 0;
+}
+.verdict-warnings p + p {
+    margin-top: 6px;
+}
+
 /* Estado do analisador (falhou / informativo) */
 .card-status {
     font-size: 11px;

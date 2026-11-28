@@ -312,6 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderImageInfo(data.image_info, data.processing_time);
         drawScoreGauge(data.score, true);
         renderVerdict(data.score, data.verdict, data.confidence, data.summary);
+        renderWarnings(data.warnings);
         renderKeyFindings(data.summary?.key_findings);
         renderAnalysisCards(data.analyses);
 
@@ -361,6 +362,23 @@ document.addEventListener('DOMContentLoaded', () => {
         // Hero border accent
         const verdictHero = document.getElementById('verdictHero');
         verdictHero.style.borderColor = `${color}30`;
+    }
+
+    // Avisos do servidor (ex.: detector neural indisponível, análise insuficiente).
+    function renderWarnings(warnings) {
+        const box = document.getElementById('verdictWarnings');
+        if (!box) return;
+        box.innerHTML = '';
+        if (!Array.isArray(warnings) || warnings.length === 0) {
+            box.classList.add('hidden');
+            return;
+        }
+        warnings.forEach(text => {
+            const p = document.createElement('p');
+            p.textContent = text;
+            box.appendChild(p);
+        });
+        box.classList.remove('hidden');
     }
 
     function renderKeyFindings(findings) {

@@ -15,17 +15,17 @@ def analyze_noise(image_path: str) -> dict:
     Returns: {'score': int, 'details': {'metrics': {...}}, 'visualization': 'base64string'}
     """
     try:
-        img = Image.open(image_path).convert('RGB')
-        arr = np.array(img, dtype=np.float32)
-        h, w, _ = arr.shape
+        with Image.open(image_path) as src:
+            img = src.convert('RGB')
 
-        # Downscale for performance if image is huge (preserve forensic characteristics)
+        # Downscale for performance if image is huge (preserve forensic characteristics).
+        # Reduz antes de converter para float (evita array full-res descartável).
+        w, h = img.size
         if max(h, w) > 2048:
             scale = 2048 / max(h, w)
-            new_size = (int(w * scale), int(h * scale))
-            img_scaled = img.resize(new_size, Image.Resampling.BILINEAR)
-            arr = np.array(img_scaled, dtype=np.float32)
-            h, w, _ = arr.shape
+            img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.BILINEAR)
+        arr = np.array(img, dtype=np.float32)
+        h, w, _ = arr.shape
 
         # --- Noise isolation via high-pass filtering (Wavelet/Laplacian approximation) ---
         smoothed = ndimage.gaussian_filter(arr, sigma=(1.5, 1.5, 0))

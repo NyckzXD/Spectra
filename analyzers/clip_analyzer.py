@@ -1,4 +1,7 @@
+import importlib.util
 import os
+import threading
+
 import numpy as np
 from PIL import Image
 
@@ -39,6 +42,11 @@ _ai_text_features = None
 _prototypes = None
 _prototypes_loaded = False
 
+# Protege o carregamento preguiçoso (modelo, embeddings de texto e protótipos).
+# Antes, _clip_loaded virava True antes do modelo existir: uma requisição
+# concorrente achava que o CLIP estava pronto e quebrava com _clip_model None.
+_load_lock = threading.RLock()
+
 
 def _try_load_clip():
     """
@@ -48,20 +56,40 @@ def _try_load_clip():
     global _clip_model, _clip_tokenizer, _clip_transform, _clip_loaded, _clip_load_error
     if _clip_loaded:
         return _clip_load_error is None
-    _clip_loaded = True
-    try:
-        import open_clip
-        # ViT-B/32 (openai): smallest good CLIP model, ~350MB first download,
-        # cached in ~/.cache/clip after that.
-        _clip_model, _, _clip_transform = open_clip.create_model_and_transforms(
-            'ViT-B-32', pretrained='openai'
-        )
-        _clip_model.eval()
-        _clip_tokenizer = open_clip.get_tokenizer('ViT-B-32')
-        return True
-    except Exception as e:
-        _clip_load_error = str(e)
-        return False
+    with _load_lock:
+        if _clip_loaded:
+            return _clip_load_error is None
+        try:
+            import open_clip
+            # ViT-B/32 (openai): smallest good CLIP model, ~350MB first download,
+            # cached in ~/.cache/clip after that.
+            model, _, transform = open_clip.create_model_and_transforms(
+                'ViT-B-32', pretrained='openai'
+            )
+            model.eval()
+            _clip_tokenizer = open_clip.get_tokenizer('ViT-B-32')
+            _clip_transform = transform
+            _clip_model = model
+        except Exception as e:
+            _clip_load_error = str(e)
+        # Só depois de tudo pronto (ou do erro registrado).
+        _clip_loaded = True
+        return _clip_load_error is None
+
+
+def get_clip_status() -> dict:
+    """Estado do CLIP para /api/health (não força o carregamento)."""
+    deps = all(importlib.util.find_spec(m) is not None for m in ('torch', 'open_clip'))
+    error = _clip_load_error
+    if not deps:
+        error = 'Dependências ausentes: instale torch e open-clip-torch.'
+    return {
+        'available': deps,
+        'initialized': _clip_loaded,
+        'loaded': _clip_model is not None,
+        'error': error,
+        'prototypes': os.path.exists(PROTOTYPES_PATH),
+    }
 
 
 def _get_text_features():
@@ -70,19 +98,20 @@ def _get_text_features():
     Called lazily on first use.
     """
     global _real_text_features, _ai_text_features
-    if _real_text_features is not None:
+    with _load_lock:
+        if _real_text_features is not None and _ai_text_features is not None:
+            return _real_text_features, _ai_text_features
+
+        import torch
+        with torch.no_grad():
+            real_tokens = _clip_tokenizer(_REAL_TEXTS)
+            ai_tokens = _clip_tokenizer(_AI_TEXTS)
+            rf = _clip_model.encode_text(real_tokens).float()
+            af = _clip_model.encode_text(ai_tokens).float()
+            _ai_text_features = (af / af.norm(dim=-1, keepdim=True)).cpu().numpy()
+            _real_text_features = (rf / rf.norm(dim=-1, keepdim=True)).cpu().numpy()
+
         return _real_text_features, _ai_text_features
-
-    import torch
-    with torch.no_grad():
-        real_tokens = _clip_tokenizer(_REAL_TEXTS)
-        ai_tokens = _clip_tokenizer(_AI_TEXTS)
-        rf = _clip_model.encode_text(real_tokens).float()
-        af = _clip_model.encode_text(ai_tokens).float()
-        _real_text_features = (rf / rf.norm(dim=-1, keepdim=True)).cpu().numpy()
-        _ai_text_features = (af / af.norm(dim=-1, keepdim=True)).cpu().numpy()
-
-    return _real_text_features, _ai_text_features
 
 
 def _load_prototypes():
@@ -94,19 +123,24 @@ def _load_prototypes():
     global _prototypes, _prototypes_loaded
     if _prototypes_loaded:
         return _prototypes
-    _prototypes_loaded = True
-    if os.path.exists(PROTOTYPES_PATH):
-        try:
-            data = np.load(PROTOTYPES_PATH)
-            _prototypes = {
-                'real': data['real_centroid'].astype(np.float64),
-                'ai': data['ai_centroid'].astype(np.float64),
-                'n_real': int(data.get('n_real', 0)),
-                'n_ai': int(data.get('n_ai', 0)),
-            }
-        except Exception as e:
-            _prototypes = None
-    return _prototypes
+    with _load_lock:
+        if _prototypes_loaded:
+            return _prototypes
+        if os.path.exists(PROTOTYPES_PATH):
+            try:
+                with np.load(PROTOTYPES_PATH) as data:
+                    _prototypes = {
+                        'real': data['real_centroid'].astype(np.float64),
+                        'ai': data['ai_centroid'].astype(np.float64),
+                        'n_real': int(data['n_real']) if 'n_real' in data else 0,
+                        'n_ai': int(data['n_ai']) if 'n_ai' in data else 0,
+                    }
+            except Exception:
+                _prototypes = None
+        # Antes virava True antes da leitura: uma requisição concorrente recebia
+        # None e caía no modo texto, menos preciso, sem aviso.
+        _prototypes_loaded = True
+        return _prototypes
 
 
 def analyze_clip(image_path: str) -> dict:
@@ -148,7 +182,8 @@ def analyze_clip(image_path: str) -> dict:
     try:
         import torch
 
-        img = Image.open(image_path).convert('RGB')
+        with Image.open(image_path) as src:
+            img = src.convert('RGB')
         img_tensor = _clip_transform(img).unsqueeze(0)  # (1, 3, 224, 224)
 
         with torch.no_grad():

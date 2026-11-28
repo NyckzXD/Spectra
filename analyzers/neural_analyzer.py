@@ -1,5 +1,6 @@
-import os
-import numpy as np
+import importlib.util
+import threading
+
 from PIL import Image
 
 # ---------------------------------------------------------------------------
@@ -38,6 +39,10 @@ _engines = {
 
 _hf_device = None
 _initialization_done = False
+# Protege o carregamento preguiçoso. Sem o lock, uma segunda requisição que
+# chegava durante o primeiro carregamento (download de centenas de MB) via
+# _initialization_done=True com os modelos ainda None e falhava.
+_load_lock = threading.RLock()
 
 # Mapeamento explícito de labels conhecidos → classe IA ou REAL
 LABEL_MAP_AI = {
@@ -88,12 +93,19 @@ def _load_engine(engine_key: str):
     """
     Carrega o melhor modelo disponível para um dos slots de motor neural.
     """
+    with _load_lock:
+        return _load_engine_locked(engine_key)
+
+
+def _load_engine_locked(engine_key: str):
     global _hf_device
     eng = _engines[engine_key]
 
     if eng['loaded']:
         return eng['model'] is not None
 
+    # Marcado como tentado já aqui: os retornos abaixo são todos definitivos
+    # e o lock impede que outra thread veja o estado intermediário.
     eng['loaded'] = True
 
     try:
@@ -134,8 +146,9 @@ def _load_engine(engine_key: str):
         eng['error'] = f"Nenhum candidato para {eng['role']} pôde ser carregado."
         return False
 
-    except ImportError:
-        eng['error'] = "A biblioteca 'transformers' não está instalada."
+    except ImportError as e:
+        # Antes dizia sempre 'transformers', mesmo quando faltava o torch.
+        eng['error'] = f"Dependência ausente: '{e.name or e}'. Instale com: pip install torch transformers"
         return False
     except Exception as e:
         eng['error'] = str(e)
@@ -147,9 +160,36 @@ def _init_neural_engines():
     global _initialization_done
     if _initialization_done:
         return
-    _initialization_done = True
-    _load_engine('engine_1')
-    _load_engine('engine_2')
+    with _load_lock:
+        if _initialization_done:
+            return
+        _load_engine('engine_1')
+        _load_engine('engine_2')
+        # Só depois do carregamento: quem chegar antes espera no lock.
+        _initialization_done = True
+
+
+def get_neural_status() -> dict:
+    """Estado dos motores neurais para /api/health (não força o carregamento)."""
+    deps = all(importlib.util.find_spec(m) is not None for m in ('torch', 'transformers'))
+    engines = {
+        key: {'model_id': eng['model_id'], 'loaded': eng['model'] is not None, 'error': eng['error']}
+        for key, eng in _engines.items()
+    }
+    loaded = any(e['loaded'] for e in engines.values())
+    error = None
+    if not deps:
+        error = 'Dependências ausentes: instale torch e transformers.'
+    elif _initialization_done and not loaded:
+        error = next((e['error'] for e in engines.values() if e['error']),
+                     'Nenhum modelo neural pôde ser carregado.')
+    return {
+        'available': deps,
+        'initialized': _initialization_done,
+        'loaded': loaded,
+        'error': error,
+        'engines': engines,
+    }
 
 
 def _run_single_engine(engine_key: str, img_rgb):

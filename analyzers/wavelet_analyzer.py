@@ -48,15 +48,16 @@ def analyze_wavelet(image_path: str) -> dict:
     Returns: {'score': int, 'details': {'metrics': {...}}, 'visualization': 'base64string'}
     """
     try:
-        img = Image.open(image_path).convert('RGB')
-        arr = np.array(img, dtype=np.float32)
-        h, w, _ = arr.shape
+        with Image.open(image_path) as src:
+            img = src.convert('RGB')
 
+        # Reduz antes de converter para float (evita array full-res descartável).
+        w, h = img.size
         if max(h, w) > 1536:
             scale = 1536 / max(h, w)
             img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.BILINEAR)
-            arr = np.array(img, dtype=np.float32)
-            h, w, _ = arr.shape
+        arr = np.array(img, dtype=np.float32)
+        h, w, _ = arr.shape
 
         gray = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
 
