@@ -29,10 +29,26 @@ MAX_PIXELS = int(float(os.environ.get('SPECTRA_MAX_MEGAPIXELS', '50')) * 1_000_0
 MIN_SIDE = 64              # abaixo disso não há informação forense suficiente
 MIN_LUMINANCE_STD = 1.0    # imagem praticamente de cor única (sem conteúdo analisável)
 
-# Analisadores que entram no score composto (spectral/artifacts são informativos).
-# Com menos de MIN_SCORED_ANALYZERS válidos o veredito vira "análise insuficiente".
-SCORED_ANALYZERS = ('neural', 'clip', 'noise', 'statistical', 'wavelet')
-MIN_SCORED_ANALYZERS = 3
+# Pesos do score composto. Medidos em 700 imagens de validação (fotos reais vs
+# Midjourney/DALL-E/SD, julienlucas/midjourney-dalle-sd-dataset), separadas das
+# 300 usadas para escolher os modelos:
+#   - as heurísticas forenses (noise, statistical, wavelet, spectral, artifacts)
+#     tiveram AUC entre 0.41 e 0.58 — igual ou pior que o acaso — e na média
+#     com o neural só pioravam o resultado. Ficam como INFORMATIVAS (peso 0):
+#     aparecem nos cards, mas não mudam o score.
+#   - o detector neural (média de 3 modelos) carrega o score: AUC 0.975.
+#   - o CLIP (AUC 0.82) não acrescentou nada ao neural: com peso 0.1–0.5 a AUC
+#     ficou entre 0.975 e 0.977 e só aumentaram os inconclusivos. Informativo.
+WEIGHTS = {
+    'neural': 1.0,
+    'clip': 0.0,
+}
+INFORMATIONAL_ANALYZERS = ('clip', 'noise', 'statistical', 'wavelet', 'spectral', 'artifacts')
+
+# Peso dos metadados quando trazem sinal (EXIF de câmera ou termo de IA). Não foi
+# medido: os conjuntos de avaliação não têm EXIF. EXIF pode ser copiado ou
+# removido, por isso o peso é menor que o do neural.
+METADATA_SIGNAL_WEIGHT = 0.3
 
 # Score mínimo quando os metadados trazem uma assinatura explícita de IA.
 AI_SIGNATURE_FLOOR = 85
@@ -156,56 +172,29 @@ def model_status():
     return {'neural': get_neural_status(), 'clip': get_clip_status()}
 
 
+def _ok(analyses, key):
+    data = analyses.get(key)
+    return bool(data) and 'score' in data and not data.get('failed')
+
+
 def calculate_composite_score(analyses):
     """
-    Calculate dynamically weighted composite score from all forensic analyses.
-    Adapts weights based on metadata signal presence to prevent biasing images without EXIF.
+    Score 0–100 (0 = foto real, 100 = IA).
 
-    O analisador Neural (Hugging Face pré-treinado) é o mais confiável e tem
-    peso dominante. Os demais analisadores funcionam como evidências forenses
-    complementares para refinar o score em casos limítrofes.
+    Média ponderada de WEIGHTS sobre os analisadores que rodaram, mais os
+    metadados quando trazem sinal. Analisadores que falharam ficam de fora.
+    Sem nenhum analisador com peso, devolve 50 (inconclusivo).
     """
-    base_weights = {
-        'metadata':    0.15,   # dinâmico — aumentado se há sinal EXIF forte
-        'noise':       0.20,   # ruído de sensor Poisson-Gaussiano
-        'spectral':    0.0,    # FFT — informativo: regras não separavam as classes (AUC 0.40)
-        'statistical': 0.12,   # entropia e Lei de Benford
-        'wavelet':     0.10,   # DWT multi-escala
-        'artifacts':   0.0,    # bordas/bokeh — informativo: regras não separavam as classes (AUC 0.40)
-        'clip':        0.20,   # espaço latente multimodal
-        'neural':      0.60,   # detector pré-treinado HF — peso dominante
-    }
+    weights = dict(WEIGHTS)
 
-    # --- Ajuste dinâmico do metadata ---
     meta = analyses.get('metadata', {})
-    has_meta_signal = meta.get('has_signal', False)
-    meta_score = meta.get('score', 50)
-
-    if has_meta_signal and meta_score >= 90:
-        base_weights['metadata'] = 0.40  # tag de IA forte → aumenta muito
-    elif has_meta_signal and meta_score <= 15:
-        base_weights['metadata'] = 0.30  # EXIF autentico de câmera → sinal forte
-    elif not has_meta_signal:
-        base_weights['metadata'] = 0.0   # sem EXIF → exclui do cálculo
-
-    # --- Boost dinâmico do neural quando certeza é Alta ---
-    neural = analyses.get('neural', {})
-    if neural and not neural.get('failed'):
-        n_metrics = neural.get('details', {}).get('metrics', {})
-        certainty = n_metrics.get('certeza_classificacao', 'Baixa')
-        if certainty == 'Alta':
-            base_weights['neural'] = 0.72   # boost: certeza alta → ainda mais dominante
-        elif certainty == 'Média':
-            base_weights['neural'] = 0.60   # mantém peso normal
+    if meta.get('has_signal') and not meta.get('failed'):
+        weights['metadata'] = METADATA_SIGNAL_WEIGHT
 
     total_score = 0.0
     total_weight = 0.0
-
-    for key, weight in base_weights.items():
-        if weight <= 0:
-            continue
-        # Analisadores que falharam são EXCLUÍDOS do composite.
-        if key in analyses and 'score' in analyses[key] and not analyses[key].get('failed'):
+    for key, weight in weights.items():
+        if weight > 0 and _ok(analyses, key):
             total_score += weight * analyses[key]['score']
             total_weight += weight
 
@@ -223,45 +212,37 @@ def calculate_composite_score(analyses):
 
 def calculate_concordance(analyses):
     """
-    Calculate inter-analyzer concordance and agreement ratio.
-    Returns confidence level ('high', 'medium', 'low') and agreement ratio.
+    Confiança ('high' | 'medium' | 'low') e fração de motores neurais que
+    concordam com o lado da média.
+
+    Antes contava a concordância entre analisadores forenses que não separavam
+    as classes, o que dava "confiança alta" a resultados aleatórios. Agora vem
+    do detector neural: distância da média até 50% e acordo entre os motores.
     """
-    scores = []
-    # spectral e artifacts ficam de fora: são informativos (peso 0) e quase
-    # sempre ficam em 50, o que distorceria a concordância para "inconclusivo".
-    for key in ['noise', 'statistical', 'wavelet', 'clip', 'neural']:
-        if key in analyses and 'score' in analyses[key] and not analyses[key].get('failed'):
-            scores.append(analyses[key]['score'])
-
     meta = analyses.get('metadata', {})
-    if meta.get('has_signal', False) and 'score' in meta and not meta.get('failed'):
-        scores.append(meta['score'])
+    if meta.get('explicit_ai_signature') and not meta.get('failed'):
+        return 'high', 1.0
 
-    if len(scores) < 3:
+    if not _ok(analyses, 'neural'):
         return 'low', 0.0
 
-    classifications = []
-    for s in scores:
-        if s <= 38:
-            classifications.append('real')
-        elif s >= 62:
-            classifications.append('ai')
-        else:
-            classifications.append('inconclusive')
+    neural = analyses['neural']
+    certainty = neural.get('details', {}).get('metrics', {}).get('certeza_classificacao', 'Baixa')
+    engines = list((neural.get('details', {}).get('engines') or {}).values())
+    mean_side = neural['score'] >= 50
+    agreement = (sum(1 for e in engines if (e.get('score', 50) >= 50) == mean_side) / len(engines)
+                 if engines else 1.0)
 
-    from collections import Counter
-    counts = Counter(classifications)
-    most_common, most_count = counts.most_common(1)[0]
+    level = {'Alta': 'high', 'Média': 'medium'}.get(certainty, 'low')
 
-    agreement_ratio = most_count / len(scores)
-    score_std = float(np.std(scores)) if len(scores) > 1 else 30.0
+    # Metadados de câmera contra um neural que aponta IA (ou o contrário) é
+    # conflito de evidências: rebaixa um nível.
+    if meta.get('has_signal') and not meta.get('failed'):
+        meta_side = meta.get('score', 50) >= 50
+        if meta_side != mean_side and level != 'low':
+            level = 'medium' if level == 'high' else 'low'
 
-    if agreement_ratio >= 0.75 and score_std < 18:
-        return 'high', agreement_ratio
-    elif agreement_ratio >= 0.55 or score_std < 24:
-        return 'medium', agreement_ratio
-    else:
-        return 'low', agreement_ratio
+    return level, agreement
 
 
 def get_verdict(score):
@@ -283,25 +264,15 @@ def generate_summary(score, verdict, confidence, analyses):
     summary_parts = []
 
     if score <= 25:
-        summary_parts.append(
-            "A análise forense multi-espectral indica alta probabilidade de a imagem ser uma captura autêntica de câmera física."
-        )
+        summary_parts.append("Os detectores indicam que a imagem provavelmente é uma foto real.")
     elif score <= 40:
-        summary_parts.append(
-            "Os indicadores forenses apontam predominância de características naturais de captura óptica, com baixo indício de síntese por IA."
-        )
+        summary_parts.append("Os detectores tendem a considerar a imagem uma foto real, sem certeza.")
     elif score <= 59:
-        summary_parts.append(
-            "Os padrões forenses apresentam sinais mistos ou insuficientes para uma classificação categórica entre foto real e geração por IA."
-        )
+        summary_parts.append("Os detectores não chegaram a uma conclusão sobre a origem da imagem.")
     elif score <= 74:
-        summary_parts.append(
-            "Foram detectadas anomalias estatísticas e padrões de síntese característicos de modelos de difusão de inteligência artificial."
-        )
+        summary_parts.append("Os detectores encontraram indícios de que a imagem foi gerada por IA.")
     else:
-        summary_parts.append(
-            "Múltiplos analisadores identificaram fortes assinaturas forenses de síntese algorítmica por IA (Difusão/VAE/Redes Neurais)."
-        )
+        summary_parts.append("Os detectores encontraram indícios fortes de que a imagem foi gerada por IA.")
 
     key_findings = []
 
@@ -323,18 +294,15 @@ def generate_summary(score, verdict, confidence, analyses):
                 key_findings.append(f)
 
     if usable('neural'):
-        neural_data = analyses['neural']
-        n_metrics = neural_data.get('details', {}).get('metrics', {})
-        ai_prob = n_metrics.get('probabilidade_ai', 0.5)
-        real_prob = n_metrics.get('probabilidade_real', 0.5)
-        model_name = n_metrics.get('modelo_pretreinado') or (
-            'ensemble de 2 modelos' if 'motor_1_modelo' in n_metrics else 'Hugging Face')
-        if ai_prob >= 0.70:
-            key_findings.append(f"Detector Neural ({model_name}) identificou padrões de geração sintética com probabilidade de {ai_prob:.1%}")
-        elif real_prob >= 0.70:
-            key_findings.append(f"Detector Neural ({model_name}) classificou como foto autêntica com probabilidade de {real_prob:.1%}")
+        details = analyses['neural'].get('details', {})
+        engines = list((details.get('engines') or {}).values())
+        n_ai = sum(1 for e in engines if e.get('score', 50) >= 50)
+        key_findings.append(
+            f"Detector neural: score {analyses['neural']['score']}/100 "
+            f"({n_ai} de {len(engines)} modelos apontam IA)"
+        )
 
-    if usable('clip'):
+    if usable('clip') and WEIGHTS.get('clip', 0) > 0:
         clip_data = analyses['clip']
         clip_metrics = clip_data.get('details', {}).get('metrics', {})
         diff = clip_metrics.get('similarity_diff', 0.0)
@@ -345,26 +313,19 @@ def generate_summary(score, verdict, confidence, analyses):
         elif diff < -0.04:
             key_findings.append(f"Embedding CLIP posicionado na região de fotografias reais no espaço latente {mode_label}")
 
-    # Regras forenses: os próprios analisadores registram quais regras dispararam
-    # (analyzers/_signals.py), então o texto sempre corresponde ao que mexeu no
-    # score — antes app.py repetia limiares diferentes dos usados no cálculo.
-    forensic = []
-    for key in ('noise', 'statistical', 'wavelet'):
-        if usable(key):
-            for s in analyses[key].get('details', {}).get('signals', []):
-                forensic.append((abs(s['delta']), s['text']))
-    forensic.sort(key=lambda item: -item[0])
-    key_findings.extend(text for _, text in forensic[:3])
-
-    for key in ('spectral', 'artifacts'):
-        if usable(key):
-            for s in analyses[key].get('details', {}).get('signals', []):
-                key_findings.append(f"{s['text']} (analisador informativo)")
+    # As regras forenses (noise, statistical, wavelet, spectral, artifacts) não
+    # entram nos achados principais: são informativas e, medidas, não separaram
+    # foto real de IA. Os achados delas continuam nos cards de cada analisador.
 
     if confidence == 'high':
-        summary_parts.append("Os analisadores forenses estão em forte concordância técnica.")
+        summary_parts.append("Os modelos concordam entre si e estão longe do limite de decisão.")
     elif confidence == 'low':
-        summary_parts.append("Houve dispersão entre os analisadores — avalie os detalhes métricos individuais.")
+        summary_parts.append("Os modelos discordam ou ficaram perto do limite — trate o resultado com cautela.")
+
+    summary_parts.append(
+        "É um indício estatístico, não uma prova: detectores erram, principalmente com "
+        "geradores recentes e imagens editadas ou recomprimidas."
+    )
 
     return {
         'text': ' '.join(summary_parts),
@@ -459,9 +420,9 @@ def analyze():
         # Inclui também os analisadores que capturaram o próprio erro e
         # devolveram 'failed': True (ex.: modelo neural não carregado).
         failed_analyzers = [k for k, _, _ in analyzer_configs if analyses.get(k, {}).get('failed')]
-        scored_ok = [k for k in SCORED_ANALYZERS
-                     if k in analyses and not analyses[k].get('failed')]
-        neural_ok = 'neural' in scored_ok
+        for key in INFORMATIONAL_ANALYZERS:
+            if _ok(analyses, key):
+                analyses[key]['informational'] = True
 
         score = calculate_composite_score(analyses)
         verdict, verdict_level = get_verdict(score)
@@ -470,25 +431,19 @@ def analyze():
 
         warnings = []
         explicit_ai = bool(analyses.get('metadata', {}).get('explicit_ai_signature'))
-        # Com assinatura explícita de IA o veredito se sustenta pelos metadados.
-        insufficient = len(scored_ok) < MIN_SCORED_ANALYZERS and not explicit_ai
-        if insufficient:
-            # Poucos analisadores válidos: um número aqui seria quase aleatório.
+        if not _ok(analyses, 'neural') and not explicit_ai:
+            # Sem o neural sobram metadados (quase sempre ausentes) e heurísticas
+            # que, medidas, não separam foto real de IA. Um número aqui seria chute.
             score = 50
-            verdict, verdict_level = 'Inconclusivo (Análise Insuficiente)', 'inconclusive'
+            verdict, verdict_level = 'Inconclusivo (Detector Neural Indisponível)', 'inconclusive'
             confidence = 'low'
             warnings.append(
-                f'Só {len(scored_ok)} analisador(es) do score funcionaram '
-                f'(mínimo {MIN_SCORED_ANALYZERS}); não foi possível emitir um veredito.'
+                'Detector neural indisponível: sem ele não é possível emitir um veredito. '
+                'Verifique /api/health e instale as dependências (pip install -r requirements.txt).'
             )
-        elif not neural_ok:
-            # O detector neural tem 60-72% do peso. Sem ele o resultado vem só de
-            # heurísticas forenses, que no dataset de calibração ficaram perto do acaso.
-            confidence = 'low'
+        elif not _ok(analyses, 'neural'):
             warnings.append(
-                'Detector neural indisponível: o resultado se baseia apenas em heurísticas '
-                'forenses, de baixa confiabilidade. Verifique /api/health e instale as '
-                'dependências (pip install -r requirements.txt).'
+                'Detector neural indisponível: o veredito vem só da assinatura de IA nos metadados.'
             )
 
         summary = generate_summary(score, verdict, confidence, analyses)

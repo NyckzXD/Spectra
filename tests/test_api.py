@@ -124,16 +124,28 @@ def test_com_neural_sem_aviso(client, monkeypatch):
     assert body['score'] >= 60
 
 
-def test_analise_insuficiente(client, monkeypatch):
+def test_sem_neural_nao_ha_veredito(client):
+    # As heurísticas forenses rodam, mas não separam foto real de IA: sem o
+    # neural o app não pode transformar ruído num veredito.
+    body = _post(client, _encode(_textured_image(), 'PNG'), 'ok.png').get_json()
+    assert body['verdict'] == 'Inconclusivo (Detector Neural Indisponível)'
+    assert body['score'] == 50 and body['confidence'] == 'low'
+
+
+def test_forenses_sao_informativas_e_nao_mudam_o_score(client, monkeypatch):
+    monkeypatch.setattr(spectra, 'analyze_neural', lambda path: _neural_ok(0.95))
+    first = _post(client, _encode(_textured_image(), 'PNG'), 'ok.png').get_json()
+
     def boom(path):
         raise RuntimeError(f'falhou ao ler {path}')
     for name in ('analyze_noise', 'analyze_statistical', 'analyze_wavelet'):
         monkeypatch.setattr(spectra, name, boom)
-    body = _post(client, _encode(_textured_image(), 'PNG'), 'ok.png').get_json()
-    assert body['verdict'] == 'Inconclusivo (Análise Insuficiente)'
-    assert body['score'] == 50 and body['confidence'] == 'low'
+    second = _post(client, _encode(_textured_image(), 'PNG'), 'ok.png').get_json()
+
+    assert first['analyses']['noise']['informational'] is True
+    assert first['score'] == second['score']
     # A exceção trazia o caminho do upload; ele não pode chegar ao cliente.
-    err = body['analyses']['noise']['details']['error']
+    err = second['analyses']['noise']['details']['error']
     assert spectra.UPLOAD_FOLDER not in err and 'upload_' not in err
 
 

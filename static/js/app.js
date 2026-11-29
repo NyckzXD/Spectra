@@ -588,14 +588,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="neural-engines-grid">
         `;
 
-        const eKeys = ['engine_1', 'engine_2'];
-        eKeys.forEach(k => {
+        // Quantos motores o servidor mandar, na ordem engine_1, engine_2, ...
+        const eKeys = Object.keys(engines).sort();
+        eKeys.forEach((k, i) => {
             const eng = engines[k];
             if (!eng) return;
             const engScore = safeNumber(eng.score, 50);
             const engColor = getColorForScore(engScore);
             const certClass = eng.certainty === 'Alta' ? 'cert-high' : (eng.certainty === 'Média' ? 'cert-med' : 'cert-low');
-            const shortRole = k === 'engine_1' ? 'Motor 1 • Difusão' : 'Motor 2 • ViT Global';
+            const shortRole = `Motor ${i + 1} • ${eng.role || 'Neural'}`;
 
             html += `
                 <div class="neural-engine-card">
@@ -631,7 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const cardDefs = [
             { key: 'metadata', icon: '', title: 'Análise de Metadados', desc: 'EXIF, C2PA, assinaturas de IA' },
-            { key: 'neural', icon: '', title: 'Detector Neural Dual-Engine (Hugging Face)', desc: 'Ensemble de Redes Neurais e Transformers Especialistas' },
+            { key: 'neural', icon: '', title: 'Detector Neural (Hugging Face)', desc: 'Média de 3 classificadores pré-treinados — define o score' },
             { key: 'clip', icon: '', title: 'Representação Latente (CLIP)', desc: 'Espaço latente multimodal ViT' },
             { key: 'wavelet', icon: '', title: 'Análise Wavelet (DWT)', desc: 'Decomposição multi-escala e textura' },
             { key: 'spectral', icon: '', title: 'Análise Espectral (FFT)', desc: 'Domínio de frequência e picos' },
@@ -657,7 +658,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const errMsg = data.details && data.details.error ? `: ${escapeHtml(data.details.error)}` : '';
                 contentHTML += `<p class="card-status card-status-failed">Analisador falhou e foi excluído do score${errMsg}</p>`;
             } else if (data.informational) {
-                contentHTML += '<p class="card-status card-status-info">Informativo — não entra no score final até ser recalibrado</p>';
+                contentHTML += '<p class="card-status card-status-info">Informativo — não entra no score: nos testes não separou foto real de IA</p>';
             }
 
             // Findings

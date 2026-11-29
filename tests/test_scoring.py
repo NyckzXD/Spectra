@@ -118,21 +118,44 @@ def test_score_do_analisador_bate_com_os_sinais(tmp_path, func):
     assert len(r['findings']) == len(r['details']['signals'])
 
 
-def test_resumo_so_usa_regras_que_dispararam(tmp_path):
+def _neural_result(probs):
+    engines = {f'engine_{i}': {'score': int(p * 100), 'ai_prob': p} for i, p in enumerate(probs, 1)}
+    mean = sum(probs) / len(probs)
+    cert = 'Alta' if abs(2 * mean - 1) > 0.5 else ('Média' if abs(2 * mean - 1) > 0.2 else 'Baixa')
+    if len({p >= 0.5 for p in probs}) > 1:
+        cert = 'Baixa'
+    return {'score': int(mean * 100), 'details': {
+        'metrics': {'probabilidade_ai': mean, 'certeza_classificacao': cert}, 'engines': engines}}
+
+
+def test_resumo_nao_usa_heuristicas_forenses(tmp_path):
     path = _textured(tmp_path)
     analyses = {
         'metadata': analyze_metadata(path),
+        'neural': _neural_result([0.9, 0.8, 0.7]),
         'noise': analyze_noise(path),
         'statistical': analyze_statistical(path),
         'wavelet': analyze_wavelet(path),
     }
     fired = {s['text'] for k in ('noise', 'statistical', 'wavelet')
              for s in analyses[k]['details']['signals']}
-    summary = spectra.generate_summary(50, 'x', 'medium', analyses)
-    assert summary['key_findings'], 'esperava ao menos um achado'
-    for finding in summary['key_findings']:
-        assert finding in fired
-    assert not any('AUC' in f for f in summary['key_findings'])
+    summary = spectra.generate_summary(80, 'x', 'high', analyses)
+    assert summary['key_findings'][0].startswith('Detector neural: score 80/100')
+    assert '3 de 3 modelos' in summary['key_findings'][0]
+    assert not set(summary['key_findings']) & fired
+    assert 'não uma prova' in summary['text']
+
+
+def test_confianca_vem_do_neural():
+    assert spectra.calculate_concordance({'neural': _neural_result([0.95, 0.9, 0.97])})[0] == 'high'
+    # Motores discordando do lado → certeza baixa, mesmo com média alta.
+    level, agreement = spectra.calculate_concordance({'neural': _neural_result([0.99, 0.95, 0.2])})
+    assert level == 'low' and agreement == pytest.approx(2 / 3)
+    # EXIF de câmera contra neural que aponta IA rebaixa a confiança.
+    meta = {'score': 5, 'has_signal': True, 'explicit_ai_signature': False}
+    assert spectra.calculate_concordance(
+        {'neural': _neural_result([0.95, 0.9, 0.97]), 'metadata': meta})[0] == 'medium'
+    assert spectra.calculate_concordance({'neural': {'score': 50, 'failed': True}})[0] == 'low'
 
 
 # --- Calibração ------------------------------------------------------------
@@ -161,3 +184,66 @@ def test_confound_detecta_resolucao():
         rows.append({'label': 1, '_info': {'megapixels': 0.2, 'max_side': 640, 'file_size_kb': 300, 'format': 'png'}})
     report = {c['feature']: c['power'] for c in calibrate._confound_report(rows)}
     assert report['megapixels'] == 1.0 and report['formato = png'] == 1.0
+
+
+# --- Ensemble neural -------------------------------------------------------
+
+def test_calibrated_score():
+    from analyzers.neural_analyzer import calibrated_score
+    assert calibrated_score(0.0, 0.34) == 0
+    assert calibrated_score(0.34, 0.34) == 50
+    assert calibrated_score(1.0, 0.34) == 100
+    assert calibrated_score(0.17, 0.34) == 25
+    assert calibrated_score(0.999, 0.999) == 50  # limiar perto de 1 (Smogy)
+
+
+def _fake_engines(na, monkeypatch, specs, probs):
+    engines = {f'engine_{i}': dict(na._new_engine(spec), model=object(), loaded=True)
+               for i, spec in enumerate(specs, 1)}
+    monkeypatch.setattr(na, '_engines', engines)
+    monkeypatch.setattr(na, '_initialization_done', True)
+    by_key = dict(zip(engines, probs, strict=True))
+
+    def run(key, img):
+        eng = engines[key]
+        s = na.calibrated_score(by_key[key], eng['threshold'])
+        return {'model_id': eng['model_id'], 'model_short': key, 'ai_prob': by_key[key],
+                'threshold': eng['threshold'], 'score': s, 'certainty': na._certainty(s)}
+    monkeypatch.setattr(na, '_run_single_engine', run)
+
+
+@pytest.mark.parametrize('probs, score, certainty, code', [
+    ([0.9, 0.8, 0.95], 88, 'Alta', 'consensus_ai'),
+    ([0.1, 0.2, 0.05], 12, 'Alta', 'consensus_real'),
+    ([0.99, 0.95, 0.10], 68, 'Baixa', 'divergence'),
+])
+def test_ensemble_personalizado_usa_media_dos_scores(tmp_path, monkeypatch, probs, score, certainty, code):
+    from analyzers import neural_analyzer as na
+    specs = [{'model_id': f'x/m{i}', 'role': 'r', 'license': 'l'} for i in range(1, 4)]  # limiar 0.5
+    _fake_engines(na, monkeypatch, specs, probs)
+    r = na.analyze_neural(_textured(tmp_path))
+    assert r['score'] == score
+    assert r['details']['metrics']['certeza_classificacao'] == certainty
+    assert r['details']['concordance_code'] == code
+
+
+def test_ensemble_padrao_usa_limiar_calibrado(tmp_path, monkeypatch):
+    from analyzers import neural_analyzer as na
+    # Cada motor exatamente no próprio limiar: todos "no limite".
+    probs = [e['threshold'] for e in na.DEFAULT_ENGINES]
+    _fake_engines(na, monkeypatch, na.DEFAULT_ENGINES, probs)
+    r = na.analyze_neural(_textured(tmp_path))
+    mean = sum(probs) / len(probs)
+    assert r['score'] == na.calibrated_score(mean, na.ENSEMBLE_THRESHOLD)
+    for eng in r['details']['engines'].values():
+        assert eng['score'] == 50
+
+
+def test_ensemble_sem_motores_falha(tmp_path, monkeypatch):
+    from analyzers import neural_analyzer as na
+    engines = {'engine_1': dict(na._new_engine({'model_id': 'x/m', 'role': 'r', 'license': 'l'}),
+                                loaded=True, error='sem rede')}
+    monkeypatch.setattr(na, '_engines', engines)
+    monkeypatch.setattr(na, '_initialization_done', True)
+    r = na.analyze_neural(_textured(tmp_path))
+    assert r['failed'] and 'sem rede' in r['details']['error']

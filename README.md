@@ -1,17 +1,46 @@
 # Spectra
 
-**Analisador de Imagens geradas por IA** — detecta se uma imagem foi gerada por inteligência artificial ou capturada por uma câmera física, combinando visão computacional profunda com modelo especialista pré-treinado (**Vision Transformer via Hugging Face**) e análise forense multi-espectral.
+**Analisador de Imagens geradas por IA** — estima se uma imagem foi gerada por inteligência artificial ou capturada por uma câmera, usando três classificadores pré-treinados do Hugging Face, leitura de metadados e métricas forenses exibidas como informação complementar.
+
+> **O resultado é um indício estatístico, não uma prova.** Detectores abertos erram, principalmente com geradores recentes (Flux, Midjourney v7, GPT-image) e com imagens editadas, recortadas ou recomprimidas. Não use o Spectra para acusar alguém.
 
 ---
 
-## Visão Geral
+## Como o score é calculado
 
-O Spectra é uma aplicação web que combina múltiplos analisadores forenses e neurais independentes para produzir uma pontuação de autenticidade composta para qualquer imagem enviada.
+| Componente | Entra no score? | Por quê |
+|---|---|---|
+| **Detector neural** — média de 3 modelos | **Sim** (define o score) | AUC 0,974 na validação |
+| **Metadados** — assinatura explícita de IA (gerador, parâmetros, IPTC) | Piso de 85 | Quase ninguém forja uma assinatura de IA |
+| **Metadados** — EXIF de câmera ou termo de IA ambíguo | Peso 0,3 | Não medido (os conjuntos de teste não têm EXIF) |
+| CLIP | Não (informativo) | AUC 0,82, mas não melhorou o neural |
+| Noise, Statistical, Wavelet, Spectral, Artifacts | Não (informativos) | AUC entre 0,37 e 0,57: igual ou pior que o acaso |
 
-###  Detecção Neural 100% Pronta (Zero Treinamento Local)
-O Spectra agora integra diretamente modelos de ponta da comunidade Hugging Face (como `umm-maybe/AI-image-detector`), pré-treinados em **centenas de milhares de imagens sintéticas** (Midjourney, Stable Diffusion, DALL-E, SDXL, Flux) e fotos reais.
+Sem o detector neural o app **não emite veredito** (responde "Inconclusivo"): o que sobra não separa foto real de IA.
 
-**Você não precisa coletar datasets nem treinar modelos localmente**: ao iniciar o servidor e enviar uma imagem, os pesos são baixados automaticamente e a inferência é executada de forma instantânea.
+### Modelos do detector neural
+
+| Modelo | Arquitetura | Licença |
+|---|---|---|
+| [`haywoodsloan/ai-image-detector-deploy`](https://huggingface.co/haywoodsloan/ai-image-detector-deploy) | SwinV2 | Apache-2.0 |
+| [`buildborderless/CommunityForensics-DeepfakeDet-ViT`](https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT) | ViT-Small ([Community Forensics, CVPR 2025](https://huggingface.co/papers/2411.04125)) | MIT |
+| [`Smogy/SMOGY-Ai-images-detector`](https://huggingface.co/Smogy/SMOGY-Ai-images-detector) | Swin | **CC BY-NC 4.0 (uso não comercial)** |
+
+Para uso comercial, remova o Smogy: `set SPECTRA_NEURAL_MODELS=haywoodsloan/ai-image-detector-deploy,buildborderless/CommunityForensics-DeepfakeDet-ViT`. Só pesos em safetensors são carregados. Na primeira execução são baixados cerca de 800 MB de pesos.
+
+### Quanto ele acerta (medido)
+
+Avaliação em fotos reais vs imagens de Midjourney, DALL-E e Stable Diffusion do [`julienlucas/midjourney-dalle-sd-dataset`](https://huggingface.co/datasets/julienlucas/midjourney-dalle-sd-dataset): os modelos e limiares foram escolhidos em 300 imagens e conferidos em outras **700, que não participaram de nenhuma escolha**.
+
+| | Validação (700) |
+|---|---|
+| AUC | 0,974 |
+| Acerto (corte em 50) | 91,7% |
+| Fotos reais classificadas como "Suspeito" ou "IA" | 7 de 350 (2%) |
+| Imagens de IA classificadas como "Provavelmente real" | 22 de 350 (6%) |
+| Erro quando a confiança é **alta** / **baixa** | 3% / 19% |
+
+A versão anterior (modelos `Organika/sdxl-detector` + `umm-maybe/AI-image-detector` e heurísticas com peso) tinha AUC 0,80 e 71% de acerto no conjunto de ajuste. **Esses números valem para geradores de 2022–2024.** Para Flux, Midjourney v7, GPT-image e Gemini o desempenho é desconhecido e provavelmente bem pior; meça com imagens suas usando `calibrate.py`.
 
 ---
 
@@ -29,7 +58,7 @@ spectra/
 ├── test_accuracy.py               # Demonstração com imagens sintéticas (não é teste)
 ├── tests/                         # Testes automatizados (pytest)
 ├── analyzers/
-│   ├── neural_analyzer.py         # Detector Neural Especialista (Hugging Face ViT)
+│   ├── neural_analyzer.py         # Detector neural: média calibrada de 3 modelos HF
 │   ├── clip_analyzer.py           # Espaço latente multimodal (CLIP ViT-B/32)
 │   ├── wavelet_analyzer.py        # Decomposição multi-escala DWT 2D
 │   ├── metadata_analyzer.py       # EXIF, C2PA, tags de geradores de IA
@@ -43,18 +72,20 @@ spectra/
 
 ---
 
-## Analisadores Forenses
+## Analisadores
 
-| Analisador | Sinal examinado | Tipo de Análise |
-|---|---|---|
-| **Detector Neural (Hugging Face)** | Vision Transformer pré-treinado em centenas de milhares de imagens de IA | Deep Learning ViT |
-| **CLIP** | Proximidade em espaço latente multimodal ViT-B/32 | Vision Transformer |
-| **Wavelet (DWT)** | Kurtose e energia de coeficientes em múltiplas escalas | Frequência/Espacial |
-| **Statistical** | Entropia de Shannon por canal, Lei de Benford em gradientes | Estatística |
-| **Noise** | Correlação Poisson-Gaussiana, desvio-padrão do canal azul | Ruído de Sensor |
-| **Metadata** | Campos EXIF de câmera, tags de geradores de IA, proveniência C2PA | Metadados |
-| **Spectral** | Espectro de potência de Fourier, ajuste lei de potência 1/f, planura HF | Frequência (FFT) |
-| **Artifacts** | Coeficiente de variação de nitidez de bordas, gradiente de bokeh | Óptica e Bordas |
+| Analisador | Sinal examinado | No score | AUC na validação |
+|---|---|---|---|
+| **Detector Neural** | Média de 3 classificadores pré-treinados (SwinV2, ViT Community Forensics, Swin) | Sim | 0,974 |
+| **Metadata** | EXIF de câmera, nomes de geradores de IA, parâmetros de geração, IPTC DigitalSourceType | Só com sinal | — |
+| **CLIP** | Distância a protótipos de real/IA no espaço do CLIP ViT-B/32 | Não | 0,82 |
+| **Statistical** | Entropia por canal, Lei de Benford nos gradientes, saturação, GLCM | Não | 0,57 |
+| **Noise** | Ruído Poisson-Gaussiano, correlação de ruído entre canais | Não | 0,45 |
+| **Wavelet** | Kurtose e energia do detalhe em várias escalas | Não | 0,37 |
+| **Spectral** | Espectro de Fourier, ajuste da lei 1/f | Não | 0,50 |
+| **Artifacts** | Variação de nitidez das bordas, contraste entre regiões | Não | 0,49 |
+
+Os analisadores fora do score continuam nos cards, marcados como informativos. AUC abaixo de 0,5 significa que a regra aponta para o lado errado.
 
 ---
 
@@ -89,8 +120,6 @@ Uploads têm limite de 32 MB e 50 megapixels.
 set SPECTRA_DEBUG=1
 python main.py
 ```
-
-> Os analisadores **Spectral** e **Artifacts** estão em modo informativo (peso 0 no score final): suas regras antigas não separavam fotos reais de imagens de IA no dataset de calibração. Eles continuam exibindo métricas e só sinalizam anomalias extremas.
 
 Acesse no navegador: `http://localhost:5000`
 Faça o upload ou cole (`Ctrl+V`) qualquer imagem para obter a análise completa!

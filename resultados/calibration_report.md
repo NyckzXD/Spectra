@@ -1,6 +1,6 @@
 # Relatório de Calibração — Spectra
 
-Dataset: 9 imagens reais, 8 imagens de IA. Gerado em 2026-11-27 23:54.
+Dataset: 9 imagens reais, 8 imagens de IA. Gerado em 2026-11-28 20:15.
 
 Modo original: cada imagem foi analisada no formato e na resolução em que está. Compare com `--normalize auto` para ver o quanto o resultado depende de formato e resolução.
 
@@ -29,15 +29,13 @@ Características do arquivo que **não** dizem nada sobre a origem da imagem. Se
 | Analisador | OK | Falhou |
 |---|---|---|
 | metadata | 17 | 0 |
-| neural | 0 | 17 |
-| clip | 0 | 17 |
+| neural | 17 | 0 |
+| clip | 17 | 0 |
 | noise | 17 | 0 |
 | statistical | 17 | 0 |
 | wavelet | 17 | 0 |
 | spectral | 17 | 0 |
 | artifacts | 17 | 0 |
-
-⚠️ **O detector neural não rodou** (peso de 60–72% no app). Este relatório NÃO mede o desempenho que o app tem com os modelos instalados.
 
 ⚠️ Os protótipos CLIP não registram com quais imagens foram gerados. Se vieram deste dataset, as métricas do CLIP estão infladas. Gere de novo com `python build_clip_prototypes.py` para que o registro seja salvo.
 
@@ -45,20 +43,20 @@ Características do arquivo que **não** dizem nada sobre a origem da imagem. Se
 
 | | Previsto: Real | Previsto: IA |
 |---|---|---|
-| **Real de verdade** | 5 (TN) | 4 (FP) |
-| **IA de verdade** | 1 (FN) | 7 (TP) |
+| **Real de verdade** | 8 (TN) | 1 (FP) |
+| **IA de verdade** | 3 (FN) | 5 (TP) |
 
-Acurácia: 70.59% | Precisão: 63.64% | Recall: 87.50% | F1: 73.68%
+Acurácia: 76.47% | Precisão: 83.33% | Recall: 62.50% | F1: 71.43%
 
-AUC do composite: 0.694. Na faixa inconclusiva (41–59): 11 de 17 imagens. Correlação (Spearman) do composite com megapixels: -0.18.
-
-⚠️ Acurácia abaixo de 75% — indica que os pesos/thresholds atuais não estão bem calibrados para este dataset.
+AUC do composite: 0.840. Na faixa inconclusiva (41–59): 5 de 17 imagens. Correlação (Spearman) do composite com megapixels: -0.38.
 
 ## 3. Desempenho de cada analisador isoladamente (score bruto, corte em 50)
 
 | Analisador | N | AUC | Acurácia | Precisão | Recall | F1 |
 |---|---|---|---|---|---|---|
 | metadata | 17 | 0.500 | 47.06% | 47.06% | 100.00% | 64.00% |
+| neural | 17 | 0.840 | 76.47% | 83.33% | 62.50% | 71.43% |
+| clip | 17 | 1.000 | 100.00% | 100.00% | 100.00% | 100.00% |
 | noise | 17 | 0.562 | 47.06% | 44.44% | 50.00% | 47.06% |
 | statistical | 17 | 0.764 | 64.71% | 57.14% | 100.00% | 72.73% |
 | wavelet | 17 | 0.319 | 41.18% | 25.00% | 12.50% | 16.67% |
@@ -74,8 +72,13 @@ Estas são as métricas cruas por trás de cada score — use para recalibrar os
 | Métrica | N | AUC | Direção | Threshold sugerido | TPR | FPR | ρ megapixels |
 |---|---|---|---|---|---|---|---|
 | `artifacts.jpeg_grid_ratio` | 17 | 0.000 | valor baixo → IA | 1.0629 | 100.00% | 0.00% | +0.93 ⚠️ |
+| `clip.score` | 17 | 1.000 | valor alto → IA | 59.0000 | 100.00% | 0.00% | -0.82 ⚠️ |
+| `clip.similarity_diff` | 17 | 1.000 | valor alto → IA | 0.0169 | 100.00% | 0.00% | -0.82 ⚠️ |
+| `clip.sim_to_real` | 17 | 0.069 | valor baixo → IA | 0.7709 | 100.00% | 22.22% | +0.59 |
 | `spectral.hf_spectral_flatness` | 17 | 0.875 | valor alto → IA | 0.9705 | 75.00% | 11.11% | -0.52 |
 | `statistical.r_entropy` | 17 | 0.153 | valor baixo → IA | 7.1040 | 87.50% | 11.11% | +0.50 |
+| `neural.media_probabilidades_brutas` | 17 | 0.840 | valor alto → IA | 0.1710 | 87.50% | 11.11% | -0.40 |
+| `neural.score` | 17 | 0.840 | valor alto → IA | 25.0000 | 87.50% | 11.11% | -0.38 |
 | `statistical.g_entropy` | 17 | 0.181 | valor baixo → IA | 7.0381 | 87.50% | 11.11% | +0.54 |
 | `wavelet.energy_coarse` | 17 | 0.819 | valor alto → IA | 120.5852 | 75.00% | 22.22% | -0.66 |
 | `wavelet.kurtosis_coarse` | 17 | 0.194 | valor baixo → IA | 2.4630 | 75.00% | 11.11% | +0.51 |
@@ -107,27 +110,24 @@ Estas são as métricas cruas por trás de cada score — use para recalibrar os
 | `wavelet.kurtosis_medium` | 17 | 0.389 | valor baixo → IA | 2.4947 | 37.50% | 0.00% | +0.32 |
 | `wavelet.detail_corr_rg` | 17 | 0.396 | valor baixo → IA | 0.8744 | 50.00% | 22.22% | +0.17 |
 | `artifacts.texture_cv` | 17 | 0.403 | valor baixo → IA | 0.2641 | 50.00% | 22.22% | +0.27 |
-| `noise.g_kurtosis` | 17 | 0.597 | valor alto → IA | 9.8947 | 87.50% | 33.33% | +0.07 |
-| `noise.poisson_correlation` | 17 | 0.403 | valor baixo → IA | 0.0358 | 75.00% | 44.44% | +0.03 |
-| `statistical.g_std` | 17 | 0.597 | valor alto → IA | 53.4300 | 75.00% | 44.44% | -0.08 |
-| `wavelet.fine_detail_tail_ratio` | 17 | 0.597 | valor alto → IA | 8.1772 | 50.00% | 22.22% | -0.01 |
-| `wavelet.kurtosis_fine` | 17 | 0.597 | valor alto → IA | 9.7377 | 87.50% | 33.33% | +0.06 |
-| `artifacts.edge_sharpness_cv` | 17 | 0.583 | valor alto → IA | 0.4400 | 87.50% | 44.44% | +0.07 |
+| `clip.sim_to_ai` | 17 | 0.597 | valor alto → IA | 0.7841 | 37.50% | 0.00% | -0.36 |
 
 ## 5. Alternativa: pesos aprendidos por regressão logística
 
-Treinada nos scores de 6 analisadores que rodaram em todas as imagens (17 amostras). Acurácia de treino: 76.47% (referência, não validação cruzada — dataset pequeno tende a superestimar; use com cautela e idealmente valide em imagens novas).
+Treinada nos scores de 8 analisadores que rodaram em todas as imagens (17 amostras). Acurácia de treino: 100.00% (referência, não validação cruzada — dataset pequeno tende a superestimar; use com cautela e idealmente valide em imagens novas).
 
 | Analisador | Peso aprendido |
 |---|---|
 | metadata | +0.0000 (puxa para real) |
-| noise | +0.8904 (puxa para IA) |
-| statistical | +1.6678 (puxa para IA) |
-| wavelet | +0.2781 (puxa para IA) |
+| neural | +0.7701 (puxa para IA) |
+| clip | +2.9346 (puxa para IA) |
+| noise | +0.4617 (puxa para IA) |
+| statistical | +0.7040 (puxa para IA) |
+| wavelet | +0.0901 (puxa para IA) |
 | spectral | +0.0000 (puxa para real) |
 | artifacts | +0.0000 (puxa para real) |
 
-Bias: -0.3226
+Bias: -0.6008
 
 Compare esses pesos com os `base_weights` hardcoded em `calculate_composite_score` (app.py) — se a ordem de importância for muito diferente, é sinal de que a ponderação manual atual não reflete o que realmente separa real de IA no seu dataset.
 
