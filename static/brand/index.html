@@ -18,7 +18,9 @@
             --blue: #11296B;
             --yellow: #FFCB05;
             --ground: #EDEDED;
-            --ink-dark: #0A0E14;
+            --ink-dark: #212529;
+            --surface-dark: #343A40;
+            --ice: #F8F9FA;
             --white: #FFFFFF;
             --muted: #526379;
             --line: #DDE1E7;
@@ -167,10 +169,10 @@
         /* Aplicações */
         .nav-mock { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; border-radius: 8px; border: 1px solid var(--line); }
         .nav-mock + .nav-mock { margin-top: 12px; }
-        .nav-mock .wm-nav { height: 26px; width: auto; display: block; }
+        .nav-mock .wm-nav { height: 38px; width: auto; display: block; }
         .nav-mock .btn { font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 4px; background: var(--yellow); color: var(--navy); }
         .nav-light { background: var(--white); color: var(--navy); }
-        .nav-dark { background: #111720; color: #EDEDED; border-color: #232D3B; }
+        .nav-dark { background: var(--surface-dark); color: var(--ice); border-color: rgba(237, 237, 237, 0.08); }
 
         .tab-mock { background: #DEE1E6; border-radius: 8px; padding: 10px 10px 0; }
         .tab { display: inline-flex; align-items: center; gap: 8px; background: var(--white); border-radius: 8px 8px 0 0; padding: 10px 14px; font-size: 13px; max-width: 280px; }
@@ -183,7 +185,7 @@
 
         .og { aspect-ratio: 1200 / 630; background: var(--navy); border-radius: 8px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 6%; }
         .og .wm-og { width: 46%; height: auto; }
-        .og p { color: #EDEDED; font-family: var(--display); font-weight: 600; font-size: clamp(16px, 2.3vw, 30px); line-height: 1.2; max-width: 22ch; }
+        .og p { color: var(--ice); font-family: var(--display); font-weight: 600; font-size: clamp(16px, 2.3vw, 30px); line-height: 1.2; max-width: 22ch; }
         .og .scan { position: absolute; left: 0; right: 0; top: 58%; height: 2px; background: var(--yellow); }
         .og small { color: #8C939D; font-size: clamp(11px, 1.1vw, 14px); }
 
@@ -225,7 +227,7 @@
                     <div class="concept-art" aria-hidden="true"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 </div>
@@ -244,6 +246,7 @@
                 <p class="eyebrow">02 · Versões</p>
                 <h2>Quatro arquivos, um para cada fundo</h2>
                 <p class="lede">Use a versão principal sempre que o fundo for claro. A pupila continua amarela em todas as versões coloridas.</p>
+                <p class="lede">Sobre o grafite do tema escuro, o quadrado navy do símbolo quase some (contraste 1:1) e a lente aparece sozinha. Isso é esperado: o anel e a pupila carregam o desenho.</p>
                 <div class="grid g4">
                     <div class="card"><div class="stage on-white"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
     <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
@@ -258,7 +261,7 @@
     <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
     <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
                         <div class="caption"><b>Principal</b>Navy sobre claro · <a href="spectra-logo.svg" download>SVG</a></div></div>
-                    <div class="card"><div class="stage on-dark"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#EDEDED" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+                    <div class="card"><div class="stage on-dark"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#F8F9FA" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
     <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
     <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
     <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
@@ -270,7 +273,7 @@
     <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
     <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
     <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
-                        <div class="caption"><b>Fundo escuro</b>Cinza #EDEDED · <a href="spectra-logo-dark.svg" download>SVG</a></div></div>
+                        <div class="caption"><b>Fundo escuro</b>Gelo #F8F9FA · <a href="spectra-logo-dark.svg" download>SVG</a></div></div>
                     <div class="card"><div class="stage on-ground mono-blue"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
     <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
     <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
@@ -287,7 +290,7 @@
                     <div class="card"><div class="stage on-ground"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 </div>
@@ -368,7 +371,7 @@
                         <div class="min-row"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 <span><b>16 px</b> mínimo do símbolo</span></div>
@@ -381,28 +384,32 @@
             <div class="wrap">
                 <p class="eyebrow">05 · Cores</p>
                 <h2>Deep Sea Sunshine</h2>
-                <p class="lede">Navy de base, azul para o que é clicável, cinza de chão e um amarelo que aparece pouco. É a mesma paleta da interface, nos temas claro e escuro.</p>
-                <div class="grid g3">
-                    <div class="swatch"><div class="chip" style="background:#00274C;color:#EDEDED">Navy</div>
+                <p class="lede">Navy de base, azul para o que é clicável, cinza de chão e um amarelo que aparece pouco. No tema escuro, grafites neutros, sem subtom azul, fazem o chão e as superfícies, e o texto passa a gelo. É a mesma paleta da interface.</p>
+                <div class="grid g4">
+                    <div class="swatch"><div class="chip" style="background:#00274C;color:#F8F9FA">Navy</div>
                         <div class="meta"><b>Tinta</b><code>#00274C</code> · texto, wordmark, símbolo</div></div>
-                    <div class="swatch"><div class="chip" style="background:#11296B;color:#EDEDED">Azul</div>
+                    <div class="swatch"><div class="chip" style="background:#11296B;color:#F8F9FA">Azul</div>
                         <div class="meta"><b>Interativo</b><code>#11296B</code> · links, foco, ícones</div></div>
                     <div class="swatch"><div class="chip" style="background:#FFCB05;color:#00274C">Amarelo</div>
                         <div class="meta"><b>Acento</b><code>#FFCB05</code> · pupila, ação principal, varredura</div></div>
                     <div class="swatch"><div class="chip" style="background:#EDEDED;color:#00274C;border-bottom:1px solid #DDE1E7">Cinza</div>
-                        <div class="meta"><b>Chão</b><code>#EDEDED</code> · fundo claro, logo no escuro</div></div>
-                    <div class="swatch"><div class="chip" style="background:#0A0E14;color:#EDEDED">Quase-preto</div>
-                        <div class="meta"><b>Chão escuro</b><code>#0A0E14</code> · fundo do tema escuro</div></div>
+                        <div class="meta"><b>Chão claro</b><code>#EDEDED</code> · fundo do tema claro</div></div>
                     <div class="swatch"><div class="chip" style="background:#FFFFFF;color:#00274C;border-bottom:1px solid #DDE1E7">Branco</div>
-                        <div class="meta"><b>Superfície</b><code>#FFFFFF</code> · cards, painéis</div></div>
+                        <div class="meta"><b>Superfície clara</b><code>#FFFFFF</code> · cards, painéis, navbar</div></div>
+                    <div class="swatch"><div class="chip" style="background:#212529;color:#F8F9FA">Grafite</div>
+                        <div class="meta"><b>Chão escuro</b><code>#212529</code> · fundo do tema escuro</div></div>
+                    <div class="swatch"><div class="chip" style="background:#343A40;color:#F8F9FA">Grafite claro</div>
+                        <div class="meta"><b>Superfície escura</b><code>#343A40</code> · cards e navbar no escuro</div></div>
+                    <div class="swatch"><div class="chip" style="background:#F8F9FA;color:#212529;border-bottom:1px solid #DDE1E7">Gelo</div>
+                        <div class="meta"><b>Tinta no escuro</b><code>#F8F9FA</code> · texto, wordmark, anel do símbolo</div></div>
                 </div>
                 <div class="ratio-bar" aria-label="Proporção de uso das cores">
                     <span style="flex:70;background:#EDEDED;color:#00274C">Cinza + branco 70%</span>
                     <span style="flex:20;background:#00274C;color:#EDEDED">Navy 20%</span>
-                    <span style="flex:7;background:#11296B;color:#EDEDED">Azul 7%</span>
+                    <span style="flex:7;background:#11296B;color:#F8F9FA">Azul 7%</span>
                     <span style="flex:3;background:#FFCB05;color:#00274C">3%</span>
                 </div>
-                <p class="lede" style="margin-top:16px;font-size:14px">Contraste: navy sobre cinza 12,9:1 · navy sobre amarelo 9,9:1 · azul sobre cinza 11,5:1. Amarelo nunca vira cor de texto sobre fundo claro.</p>
+                <p class="lede" style="margin-top:16px;font-size:14px">Contraste: navy sobre cinza 12,9:1 · navy sobre amarelo 9,9:1 · azul sobre cinza 11,5:1 · gelo sobre grafite 14,6:1 · gelo sobre grafite claro 10,9:1 · amarelo sobre grafite 10,1:1. Amarelo nunca vira cor de texto sobre fundo claro.</p>
             </div>
         </section>
 
@@ -542,7 +549,7 @@
                 <div class="grid g2">
                     <div>
                         <h3>Barra de navegação</h3>
-                        <p class="lede" style="font-size:14px;margin-bottom:16px">Wordmark a 26 px de altura, com o traço herdando a cor do tema.</p>
+                        <p class="lede" style="font-size:14px;margin-bottom:16px">Wordmark a 38 px de altura, com o traço herdando a cor do tema.</p>
                         <div class="nav-mock nav-light"><svg class="wm-nav" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
     <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
     <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
@@ -572,7 +579,7 @@
                             <div class="tab"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 <span>Spectra — Detector forense de imagens</span></div>
@@ -582,28 +589,28 @@
                             <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 <figcaption>128</figcaption></figure>
                             <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 <figcaption>64</figcaption></figure>
                             <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 <figcaption>32</figcaption></figure>
                             <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
   <rect width="64" height="64" rx="16" fill="#00274C"/>
-  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
 <figcaption>16</figcaption></figure>
@@ -613,7 +620,7 @@
                         <h3>Card de compartilhamento</h3>
                         <p class="lede" style="font-size:14px;margin-bottom:16px">1200 × 630. Navy de fundo, a linha de varredura amarela como único gesto.</p>
                         <div class="og">
-                            <svg class="wm-og" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#EDEDED" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+                            <svg class="wm-og" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#F8F9FA" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
     <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
     <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
     <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
