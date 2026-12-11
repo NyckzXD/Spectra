@@ -169,6 +169,10 @@
             <!-- ====== ERRO ====== -->
             <section id="errorSection" class="error-section hidden" aria-labelledby="errorTitle">
                 <div class="error-card">
+                    <figure class="specimen specimen--error" id="errorSpecimen">
+                        <img id="errorImg" alt="Imagem enviada">
+                    </figure>
+                    <div class="status-body">
                     <div class="error-icon" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -184,19 +188,28 @@
                         <button type="button" id="retryBtn" class="primary-btn">Tentar de novo</button>
                         <button type="button" id="errorBackBtn" class="secondary-btn">Escolher outra imagem</button>
                     </div>
+                    </div>
                 </div>
             </section>
 
             <!-- ====== CARREGANDO ====== -->
             <section id="loadingSection" class="loading-section hidden" aria-labelledby="loadingTitle">
                 <div class="loading-card">
-                    <div class="spinner" aria-hidden="true"></div>
-                    <h2 class="loading-text" id="loadingTitle" tabindex="-1">Analisando imagem…</h2>
-                    <p class="loading-desc">Os 8 analisadores rodam em paralelo: metadados, detector neural, CLIP,
-                        wavelet, espectro (FFT), ruído, estatística e artefatos.</p>
-                    <p class="loading-elapsed">Tempo decorrido: <span id="loadingElapsed" class="num">0&nbsp;s</span></p>
-                    <p class="loading-hint" id="loadingHint" role="status"></p>
-                    <button type="button" id="cancelAnalysisBtn" class="secondary-btn">Cancelar análise</button>
+                    <!-- A própria imagem é a amostra: a linha de varredura passa por ela enquanto a análise roda -->
+                    <figure class="specimen" aria-hidden="true">
+                        <img id="loadingImg" alt="">
+                        <span class="specimen-scan"></span>
+                    </figure>
+                    <div class="status-body">
+                        <h2 class="loading-text" id="loadingTitle" tabindex="-1">Analisando imagem…</h2>
+                        <p class="loading-file" id="loadingFileName"></p>
+                        <p class="loading-desc">Os 8 analisadores rodam em paralelo: metadados, detector neural,
+                            CLIP, wavelet, espectro (FFT), ruído, estatística e artefatos.</p>
+                        <p class="loading-elapsed">Tempo decorrido: <span id="loadingElapsed"
+                                class="num">0&nbsp;s</span></p>
+                        <p class="loading-hint" id="loadingHint" role="status"></p>
+                        <button type="button" id="cancelAnalysisBtn" class="secondary-btn">Cancelar análise</button>
+                    </div>
                 </div>
             </section>
 

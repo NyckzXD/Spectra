@@ -366,7 +366,31 @@ button {
    UPLOAD
    ============================================ */
 .hero-section {
-    animation: fadeIn 0.4s ease;
+    /* As partes entram em sequência: título, texto, área de envio, explicação */
+    --rise-step: 80ms;
+}
+
+.hero-title,
+.hero-subtitle,
+.upload-card,
+.how-it-works {
+    animation: rise 0.6s var(--ease-out) backwards;
+}
+
+.hero-subtitle { animation-delay: calc(var(--rise-step) * 1); }
+.upload-card { animation-delay: calc(var(--rise-step) * 2); }
+.how-it-works { animation-delay: calc(var(--rise-step) * 3); }
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .hero-inner {
@@ -581,27 +605,119 @@ button {
 }
 
 /* ============================================
-   ERRO E CARREGAMENTO (telas de um bloco, centralizadas)
+   ERRO E CARREGAMENTO
+   A imagem do usuário fica ao lado do texto: é a amostra em exame.
    ============================================ */
 .error-section,
 .loading-section {
     display: flex;
+    align-items: center;
     justify-content: center;
-    padding: 96px var(--page-margin);
-    animation: fadeIn 0.4s ease;
+    /* Ocupa a tela entre a barra e o rodapé: o bloco fica no centro, sem vazio embaixo */
+    min-height: calc(100svh - var(--nav-height) - 72px);
+    padding: 64px var(--page-margin);
 }
 
 .error-card,
 .loading-card {
     width: 100%;
-    max-width: 520px;
-    display: flex;
-    flex-direction: column;
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
-    text-align: center;
-    padding: 48px 40px;
+    gap: 48px;
+    padding: 40px;
     background: var(--bg-white);
     border-radius: var(--radius-panel);
+    animation: rise 0.5s var(--ease-out) backwards;
+}
+
+/* Erro sem arquivo (ex.: falha antes de escolher): uma coluna só */
+.error-card:not(.has-specimen) {
+    max-width: 560px;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.status-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.specimen {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--bg-muted);
+    border-radius: var(--radius-control);
+}
+
+.specimen img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.loading-card .specimen img {
+    animation: specimen-drift 9s ease-in-out infinite alternate;
+}
+
+@keyframes specimen-drift {
+    from {
+        transform: scale(1);
+    }
+
+    to {
+        transform: scale(1.05);
+    }
+}
+
+/* Linha de varredura: o movimento-assinatura da análise.
+   A camada tem a altura da figura; a linha fica na base dela e a camada
+   desce de -100% a 0, então a linha percorre a imagem de cima a baixo. */
+.specimen-scan {
+    position: absolute;
+    inset: 0;
+    transform: translateY(-100%);
+    animation: scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+    pointer-events: none;
+}
+
+.specimen-scan::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--accent);
+    /* Filete claro: a linha continua visível sobre imagens escuras ou coloridas */
+    border-top: 1px solid #FFFFFF;
+}
+
+.specimen-scan::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    height: 64px;
+    background: var(--accent);
+    opacity: 0.22;
+}
+
+@keyframes scan {
+    from {
+        transform: translateY(-100%);
+    }
+
+    to {
+        transform: translateY(0);
+    }
 }
 
 .error-icon {
@@ -622,6 +738,7 @@ button {
 
 .error-message {
     margin-bottom: 28px;
+    max-width: 44ch;
     font-size: var(--fs-md);
     color: var(--text-primary);
 }
@@ -629,28 +746,22 @@ button {
 .error-actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 12px;
 }
 
-.spinner {
-    width: 48px;
-    height: 48px;
-    margin-bottom: 24px;
-    border: 4px solid var(--bg-muted-strong);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
+.loading-file {
+    max-width: 100%;
+    margin-bottom: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-secondary);
 }
 
 .loading-desc {
-    max-width: 40ch;
+    max-width: 44ch;
     margin-bottom: 20px;
     font-size: var(--fs-md);
     color: var(--text-secondary);
@@ -668,7 +779,7 @@ button {
 }
 
 .loading-hint {
-    max-width: 40ch;
+    max-width: 44ch;
     margin-bottom: 24px;
     padding: 10px 14px;
     background: var(--accent-soft);
@@ -690,7 +801,6 @@ button {
     max-width: var(--page-max);
     margin: 0 auto;
     padding: 32px var(--page-margin) 96px;
-    animation: fadeIn 0.5s ease;
     /* A barra fixa cobre o topo: sem isso o veredito fica escondido atrás dela */
     scroll-margin-top: var(--nav-height);
 }
@@ -709,6 +819,7 @@ button {
 
 /* --- Barra de ações --- */
 .results-toolbar {
+    animation: rise 0.5s var(--ease-out) backwards;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -749,6 +860,7 @@ button {
 /* --- Veredito --- */
 .verdict-hero {
     --verdict-color: var(--accent);
+    animation: rise 0.6s var(--ease-out) 80ms backwards;
     margin-bottom: 24px;
     padding: 40px;
     background: var(--bg-white);
@@ -915,7 +1027,19 @@ button {
     grid-template-rows: auto 1fr;
     gap: 24px;
     margin-bottom: 72px;
-    animation: fadeIn 0.5s ease 0.1s backwards;
+}
+
+/* Entrada ao rolar (a classe só é posta por script; sem ele tudo fica visível) */
+.reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s var(--ease-out) var(--reveal-delay, 0ms),
+        transform 0.6s var(--ease-out) var(--reveal-delay, 0ms);
+}
+
+.reveal.is-in {
+    opacity: 1;
+    transform: none;
 }
 
 .preview-panel {
@@ -1008,9 +1132,21 @@ button {
 }
 
 .analysis-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 24px;
+}
+
+/* Colunas equilibradas pela altura: sem buraco embaixo dos cards curtos */
+.analysis-columns {
+    columns: 3 320px;
+    column-gap: 24px;
+    margin-bottom: -24px;
+}
+
+.analysis-columns .analysis-card {
+    break-inside: avoid;
+    margin-bottom: 24px;
 }
 
 .analysis-card {
@@ -1020,29 +1156,10 @@ button {
     background: var(--bg-white);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-panel);
-    animation: slideUp 0.5s var(--ease-out) backwards;
-    transition: var(--theme-transition);
-}
-
-/* Neural e metadados ocupam a linha toda */
-.analysis-card--wide {
-    grid-column: 1 / -1;
 }
 
 .analysis-card--primary {
     border-color: color-mix(in srgb, var(--accent) 50%, var(--border-light));
-}
-
-@keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
 }
 
 .card-header {
@@ -1168,7 +1285,12 @@ button {
 }
 
 /* --- Conteúdo recolhível (métricas técnicas, metadados extras) --- */
+.card-more summary:hover {
+    color: var(--text-primary);
+}
+
 .card-more summary {
+    transition: color 0.15s ease;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -1266,7 +1388,6 @@ button {
 
 /* --- Visualização no rodapé do card --- */
 .card-visual {
-    margin-top: auto;
     padding-top: 20px;
 }
 
@@ -1286,6 +1407,11 @@ button {
     width: 100%;
     height: 200px;
     object-fit: contain;
+    transition: transform 0.4s var(--ease-out);
+}
+
+.card-visual-btn:hover .card-visualization {
+    transform: scale(1.04);
 }
 
 .card-visual-hint {
@@ -1545,12 +1671,6 @@ button {
     }
 }
 
-@media (max-width: 1024px) {
-    .analysis-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 @media (max-width: 900px) {
     /* No celular o envio vem logo depois do título: a ação fica acima da dobra */
     .hero-inner {
@@ -1591,10 +1711,6 @@ button {
         --page-margin: 20px;
     }
 
-    .analysis-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .verdict-hero {
         padding: 28px 20px;
     }
@@ -1625,9 +1741,16 @@ button {
         padding-bottom: 48px;
     }
 
+    .error-section,
+    .loading-section {
+        align-items: flex-start;
+    }
+
     .error-card,
     .loading-card {
-        padding: 36px 24px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+        padding: 20px 20px 28px;
     }
 }
 
@@ -1688,6 +1811,15 @@ button {
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
+    }
+
+    .specimen-scan {
+        display: none;
+    }
+
+    .reveal {
+        opacity: 1;
+        transform: none;
     }
 
     *,

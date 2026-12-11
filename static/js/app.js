@@ -153,6 +153,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const lightbox = $('lightbox');
     const lightboxImg = $('lightboxImg');
     const lightboxClose = $('lightboxClose');
+    const loadingImg = $('loadingImg');
+    const loadingFileName = $('loadingFileName');
+    const errorSpecimen = $('errorSpecimen');
+    const errorImg = $('errorImg');
 
     const uploadSection = $('uploadSection');
     const loadingSection = $('loadingSection');
@@ -275,8 +279,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const url = setPreviewUrl(file);
         uploadPreviewImg.src = url;
         imagePreview.src = url;
+        loadingImg.src = url;
+        errorImg.src = url;
 
         previewFileName.textContent = file.name;
+        loadingFileName.textContent = file.name;
         previewFileSize.textContent = formatFileSize(file.size);
 
         uploadContent.classList.add('hidden');
@@ -291,8 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
         clearUploadError();
         uploadContent.classList.remove('hidden');
         uploadPreview.classList.add('hidden');
-        uploadPreviewImg.removeAttribute('src');
-        imagePreview.removeAttribute('src');
+        [uploadPreviewImg, imagePreview, loadingImg, errorImg].forEach(img => img.removeAttribute('src'));
         setPreviewUrl(null);
     }
 
@@ -322,8 +328,17 @@ document.addEventListener('DOMContentLoaded', () => {
         showPreview(file);
     }
 
-    function backToUpload() {
+    function backToUpload({ fromHistory = false } = {}) {
         resetUpload();
+        lastReport = null;
+        lastScore = null;
+        // Pelo Voltar do navegador o resultado fica guardado: o Avançar o traz de volta
+        if (!fromHistory) {
+            clearStoredReport();
+            if (location.hash === RESULT_HASH) {
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+        }
         showSection(uploadSection, selectFileBtn);
     }
 
@@ -424,9 +439,9 @@ document.addEventListener('DOMContentLoaded', () => {
         else backToUpload();
     });
 
-    errorBackBtn.addEventListener('click', backToUpload);
-    resetBtn.addEventListener('click', backToUpload);
-    resetBtnBottom.addEventListener('click', backToUpload);
+    errorBackBtn.addEventListener('click', () => backToUpload());
+    resetBtn.addEventListener('click', () => backToUpload());
+    resetBtnBottom.addEventListener('click', () => backToUpload());
 
     // Cancela a análise em andamento: volta para a prévia com o mesmo arquivo.
     cancelAnalysisBtn.addEventListener('click', () => {
@@ -442,6 +457,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function showError(message, { retry = false } = {}) {
         errorMessage.textContent = message;
         retryBtn.classList.toggle('hidden', !(retry && selectedFile));
+        // A imagem recusada aparece ao lado da mensagem: o usuário vê qual arquivo falhou
+        errorSpecimen.classList.toggle('hidden', !selectedFile);
+        errorSection.querySelector('.error-card').classList.toggle('has-specimen', Boolean(selectedFile));
         showSection(errorSection, errorTitle);
     }
 
@@ -550,9 +568,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Results Rendering ---
-    function renderResults(data) {
+    function renderResults(data, { restored = false, previewSrc = null } = {}) {
         lastScore = data.score;
         lastReport = data;
+        if (previewSrc) imagePreview.src = previewSrc;
         showSection(resultsSection);
 
         renderImageInfo(data.image_info);
@@ -561,16 +580,93 @@ document.addEventListener('DOMContentLoaded', () => {
         renderWarnings(data.warnings);
         renderKeyFindings(data.summary?.key_findings);
         renderAnalysisCards(data.analyses || {});
+        revealOnEnter([...resultsSection.querySelectorAll('.results-overview > *, .analysis-title')]);
 
         processingTime.textContent = data.processing_time
             ? `Processado em ${formatNumber(safeNumber(data.processing_time), 1)} s`
             : '';
 
+        if (!restored) {
+            storeReport(data);
+            // O endereço reflete a tela: Voltar retorna ao envio, recarregar mantém o resultado
+            if (location.hash !== RESULT_HASH) history.pushState({ spectra: 'results' }, '', RESULT_HASH);
+        }
+
         setTimeout(() => {
-            resultsSection.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+            resultsSection.scrollIntoView({ behavior: prefersReducedMotion() || restored ? 'auto' : 'smooth', block: 'start' });
             verdictBanner.focus({ preventScroll: true });
         }, 150);
     }
+
+    // --- Resultado guardado na aba (sobrevive a recarregar; some ao fechar a aba) ---
+    const RESULT_HASH = '#resultado';
+    const STORAGE_KEY = 'spectra-last-report';
+
+    // Miniatura em JPEG: o arquivo original pode ter dezenas de MB
+    function makeThumbnail(img, maxSide = 1200) {
+        if (!img.naturalWidth) return null;
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+            return canvas.toDataURL('image/jpeg', 0.85);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function storeReport(data) {
+        let preview = null;
+        try {
+            preview = makeThumbnail(imagePreview);
+        } catch (e) {}
+        const attempts = [
+            { data, preview },
+            // Sem espaço: guarda sem as visualizações em base64
+            { data: { ...data, analyses: stripVisualizations(data.analyses) }, preview }
+        ];
+        for (const payload of attempts) {
+            try {
+                sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                return;
+            } catch (e) {}
+        }
+        clearStoredReport();
+    }
+
+    function readStoredReport() {
+        try {
+            const raw = sessionStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function clearStoredReport() {
+        try {
+            sessionStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+    }
+
+    function restoreFromStorage() {
+        const stored = readStoredReport();
+        if (!stored || !stored.data) return false;
+        renderResults(stored.data, { restored: true, previewSrc: stored.preview });
+        return true;
+    }
+
+    window.addEventListener('popstate', () => {
+        if (location.hash === RESULT_HASH) {
+            if (resultsSection.classList.contains('hidden') && !restoreFromStorage()) {
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+        } else if (!resultsSection.classList.contains('hidden')) {
+            backToUpload({ fromHistory: true });
+        }
+    });
 
     function renderImageInfo(info) {
         if (!info) return;
@@ -837,6 +933,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderAnalysisCards(analyses) {
         analysisGrid.innerHTML = '';
+        // Cards largos em pilha; os demais em colunas que se equilibram pela altura,
+        // sem o vazio que uma grade de linhas deixa embaixo dos cards curtos.
+        const columns = document.createElement('div');
+        columns.className = 'analysis-columns';
+        const entering = [];
 
         // O detector neural e os metadados vêm primeiro e ocupam a largura toda:
         // o neural define o score, os metadados mostram tabela.
@@ -859,7 +960,6 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'analysis-card'
                 + (def.wide ? ' analysis-card--wide' : '')
                 + (def.primary ? ' analysis-card--primary' : '');
-            card.style.animationDelay = `${index * 70}ms`;
             card.setAttribute('aria-labelledby', `card-title-${def.key}`);
 
             const cardScore = safeNumber(data.score, 50);
@@ -923,17 +1023,55 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
 
-            analysisGrid.appendChild(card);
-
-            setTimeout(() => {
-                const bar = card.querySelector('.score-bar-fill');
-                if (bar) bar.style.width = bar.getAttribute('data-target');
-            }, 300 + (index * 80));
+            (def.wide ? analysisGrid : columns).appendChild(card);
+            entering.push(card);
 
             if (def.key === 'statistical' && data.histogram_data) {
                 setTimeout(() => renderHistogram(`chart-${def.key}`, data.histogram_data), 400);
             }
         });
+
+        analysisGrid.appendChild(columns);
+
+        // A barra de score enche quando o card entra na tela
+        revealOnEnter(entering, (card) => {
+            const bar = card.querySelector('.score-bar-fill');
+            if (bar) bar.style.width = bar.getAttribute('data-target');
+        });
+    }
+
+    // --- Entrada ao rolar: cada bloco sobe e aparece uma vez, quando entra na tela.
+    // Sem script ou com movimento reduzido, tudo já fica visível desde o início.
+    let revealObserver = null;
+    const revealCallbacks = new WeakMap();
+
+    function revealOnEnter(elements, onEnter) {
+        const reduced = prefersReducedMotion() || !('IntersectionObserver' in window);
+        elements.forEach((el, i) => {
+            if (onEnter) revealCallbacks.set(el, onEnter);
+            if (reduced) {
+                el.classList.add('is-in');
+                if (onEnter) onEnter(el);
+                return;
+            }
+            el.classList.add('reveal');
+            el.style.setProperty('--reveal-delay', `${(i % 3) * 80}ms`);
+        });
+        if (reduced) return;
+
+        if (!revealObserver) {
+            revealObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (!entry.isIntersecting) return;
+                    const el = entry.target;
+                    el.classList.add('is-in');
+                    const cb = revealCallbacks.get(el);
+                    if (cb) setTimeout(() => cb(el), 200);
+                    revealObserver.unobserve(el);
+                });
+            }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+        }
+        elements.forEach(el => revealObserver.observe(el));
     }
 
     function renderHistogram(canvasId, data) {
@@ -1007,14 +1145,19 @@ document.addEventListener('DOMContentLoaded', () => {
         lightboxImg.removeAttribute('src');
     });
 
-    // --- Relatório em JSON (sem as imagens em base64, que só servem para a tela) ---
-    downloadReportBtn.addEventListener('click', () => {
-        if (!lastReport) return;
+    function stripVisualizations(analysesObj) {
         const analyses = {};
-        Object.entries(lastReport.analyses || {}).forEach(([key, value]) => {
+        Object.entries(analysesObj || {}).forEach(([key, value]) => {
             const { visualization, ...rest } = value || {};
             analyses[key] = rest;
         });
+        return analyses;
+    }
+
+    // --- Relatório em JSON (sem as imagens em base64, que só servem para a tela) ---
+    downloadReportBtn.addEventListener('click', () => {
+        if (!lastReport) return;
+        const analyses = stripVisualizations(lastReport.analyses);
         const report = {
             generated_at: new Date().toISOString(),
             ...lastReport,
@@ -1034,4 +1177,9 @@ document.addEventListener('DOMContentLoaded', () => {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
+
+    // Recarregou na tela de resultado: mostra o último resultado desta aba
+    if (location.hash === RESULT_HASH && !restoreFromStorage()) {
+        history.replaceState(null, '', location.pathname + location.search);
+    }
 });

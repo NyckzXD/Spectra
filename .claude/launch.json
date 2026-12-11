@@ -5,7 +5,7 @@
       "name": "spectra",
       "runtimeExecutable": "python",
       "runtimeArgs": ["app.py"],
-      "env": { "SPECTRA_PORT": "5055" },
+      "env": { "SPECTRA_PORT": "5055", "HF_HUB_OFFLINE": "1" },
       "port": 5055
     }
   ]
