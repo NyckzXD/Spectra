@@ -3,6 +3,7 @@ Testes de metadados, piso de score, resumo e utilitários de calibração.
 
     python -m pytest tests -q
 """
+import importlib.util
 import os
 import sys
 
@@ -227,16 +228,61 @@ def test_ensemble_personalizado_usa_media_dos_scores(tmp_path, monkeypatch, prob
     assert r['details']['concordance_code'] == code
 
 
-def test_ensemble_padrao_usa_limiar_calibrado(tmp_path, monkeypatch):
+def test_motores_padrao_usam_limiar_dos_autores(tmp_path, monkeypatch):
     from analyzers import neural_analyzer as na
-    # Cada motor exatamente no próprio limiar: todos "no limite".
-    probs = [e['threshold'] for e in na.DEFAULT_ENGINES]
-    _fake_engines(na, monkeypatch, na.DEFAULT_ENGINES, probs)
+    # Nada calibrado nos nossos dados: os limiares são os publicados pelos autores.
+    assert {e['model_id']: e['threshold'] for e in na.DEFAULT_ENGINES} == {
+        'nakas/gpttrace-img-v7': 0.5, 'abacusai/Smaug-AI-Image-Detector': 0.5}
+    assert all(e.get('revision') for e in na.DEFAULT_ENGINES), 'revisões devem ser fixas'
+    _fake_engines(na, monkeypatch, na.DEFAULT_ENGINES, [0.9, 0.7])
     r = na.analyze_neural(_textured(tmp_path))
-    mean = sum(probs) / len(probs)
-    assert r['score'] == na.calibrated_score(mean, na.ENSEMBLE_THRESHOLD)
-    for eng in r['details']['engines'].values():
-        assert eng['score'] == 50
+    assert r['score'] == 80  # média de 90 e 70
+    assert r['details']['concordance_code'] == 'consensus_ai'
+
+
+def test_gpttrace_views_igual_ao_detector_dos_autores():
+    from analyzers.neural_analyzer import gpttrace_views
+    cfg = {'res': 448, 'mean': [0.5] * 3, 'std': [0.5] * 3}
+    img = Image.new('RGB', (900, 600), (255, 0, 0))
+    v = gpttrace_views(img, cfg)
+    assert v.shape == (2, 3, 448, 448) and v.dtype == np.float32
+    # vermelho puro → canal R = (1 - 0.5) / 0.5 = 1, G/B = -1
+    assert np.allclose(v[:, 0], 1.0) and np.allclose(v[:, 1:], -1.0)
+
+
+@pytest.mark.parametrize('size, crops, expected', [
+    ((1200, 800), 3, 3), ((800, 1200), 3, 3), ((300, 200), 3, 3), ((1000, 700), 1, 1)])
+def test_smaug_views(size, crops, expected):
+    from analyzers.neural_analyzer import SMAUG_CROP, smaug_views
+    vs = smaug_views(Image.new('RGB', size), crops)
+    assert len(vs) == expected and all(v.size == (SMAUG_CROP, SMAUG_CROP) for v in vs)
+
+
+def test_prob_gpttrace_subtrai_offset_dos_autores():
+    from analyzers import neural_analyzer as na
+
+    class FakeSession:
+        def run(self, _outputs, feeds):
+            assert feeds['pixel_values'].shape == (2, 3, 448, 448)
+            return [np.array([[2.0], [1.4]], np.float32), None]  # média 1.7
+
+    eng = {'model': FakeSession(), 'processor': 'pixel_values',
+           'cfg': {'res': 448, 'mean': [0.5] * 3, 'std': [0.5] * 3, 'offset': 1.7}}
+    assert na._prob_gpttrace(eng, Image.new('RGB', (500, 500))) == pytest.approx(0.5, abs=1e-6)
+
+
+def test_prob_smaug_media_dos_logits_dos_recortes(monkeypatch):
+    torch = pytest.importorskip('torch')
+    from analyzers import neural_analyzer as na
+
+    class FakeST:
+        def encode(self, items, batch_size, convert_to_tensor):
+            assert len(items) == 3 and all('image' in i for i in items)
+            return torch.tensor([[1.0], [-1.0], [3.0]])  # média 1.0
+
+    monkeypatch.delenv('SPECTRA_SMAUG_CROPS', raising=False)
+    p = na._prob_smaug({'model': FakeST()}, Image.new('RGB', (1000, 700)))
+    assert p == pytest.approx(1 / (1 + np.exp(-1.0)), abs=1e-6)
 
 
 def test_ensemble_sem_motores_falha(tmp_path, monkeypatch):
@@ -247,3 +293,45 @@ def test_ensemble_sem_motores_falha(tmp_path, monkeypatch):
     monkeypatch.setattr(na, '_initialization_done', True)
     r = na.analyze_neural(_textured(tmp_path))
     assert r['failed'] and 'sem rede' in r['details']['error']
+
+
+# --- C2PA ----------------------------------------------------------------
+# Fixtures assinadas com o certificado de TESTE oficial do c2pa-python
+# (contentauth/c2pa-python/tests/fixtures). c2pa_algorithmic.jpg é o C.jpg de lá.
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
+needs_c2pa = pytest.mark.skipif(importlib.util.find_spec('c2pa') is None, reason='c2pa-python não instalado')
+
+
+@needs_c2pa
+def test_c2pa_declarando_ia_e_assinatura_explicita():
+    r = analyze_metadata(os.path.join(FIXTURES, 'c2pa_ai.jpg'))
+    assert r['explicit_ai_signature'] and r['score'] >= 90
+    assert r['details']['c2pa']['ai'] is True
+    assert 'C2PA' in r['findings'][0]
+
+
+@needs_c2pa
+def test_c2pa_declarando_captura_e_sinal_de_foto_real():
+    r = analyze_metadata(os.path.join(FIXTURES, 'c2pa_camera.jpg'))
+    assert not r['explicit_ai_signature'] and r['has_signal'] and r['score'] <= 10
+
+
+@needs_c2pa
+def test_c2pa_algorithmic_media_nao_e_ia():
+    # IPTC algorithmicMedia = criado por algoritmo SEM treino (procedural), não IA generativa.
+    r = analyze_metadata(os.path.join(FIXTURES, 'c2pa_algorithmic.jpg'))
+    assert r['details']['c2pa']['source_types'] == ['algorithmicmedia']
+    assert not r['explicit_ai_signature'] and r['score'] < 90
+
+
+def test_c2pa_nunca_busca_manifesto_remoto():
+    from analyzers.metadata_analyzer import C2PA_SETTINGS
+    assert C2PA_SETTINGS['verify']['remote_manifest_fetch'] is False
+    assert C2PA_SETTINGS['verify']['ocsp_fetch'] is False
+
+
+@needs_c2pa
+def test_sem_c2pa_devolve_none(tmp_path):
+    r = analyze_metadata(_textured(tmp_path))
+    assert r['details']['c2pa'] is None

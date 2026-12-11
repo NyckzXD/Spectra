@@ -36,9 +36,11 @@ MIN_LUMINANCE_STD = 1.0    # imagem praticamente de cor única (sem conteúdo an
 #     tiveram AUC entre 0.41 e 0.58 — igual ou pior que o acaso — e na média
 #     com o neural só pioravam o resultado. Ficam como INFORMATIVAS (peso 0):
 #     aparecem nos cards, mas não mudam o score.
-#   - o detector neural (média de 3 modelos) carrega o score: AUC 0.975.
 #   - o CLIP (AUC 0.82) não acrescentou nada ao neural: com peso 0.1–0.5 a AUC
 #     ficou entre 0.975 e 0.977 e só aumentaram os inconclusivos. Informativo.
+#   - o detector neural carrega o score. Desde dez/2026 usa GPTTrace v7 + Smaug,
+#     treinados em geradores de 2025–26, com os limiares dos próprios autores
+#     (resultados medidos no README e em analyzers/neural_analyzer.py).
 WEIGHTS = {
     'neural': 1.0,
     'clip': 0.0,
