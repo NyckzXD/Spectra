@@ -92,16 +92,16 @@
 
   /* Quase preto com subtom do navy: a profundidade se sente, não se vê.
        Neutros sem azul; o amarelo segue como único acento. */
-  --bg-page: #0a0e14;
-  --bg-white: #111720;
-  --bg-muted: #19212d;
-  --bg-muted-strong: #232d3b;
+  --bg-page: #212529;
+  --bg-white: #343a40;
+  --bg-muted: #495057;
+  --bg-muted-strong: #6c757d;
 
   --border-light: rgba(237, 237, 237, 0.08);
   --border-medium: rgba(237, 237, 237, 0.16);
 
   --accent-soft: rgba(255, 203, 5, 0.1);
-  --accent-text: #dce1e8;
+  --accent-text: #f8f9fa;
   --accent-text-soft: rgba(237, 237, 237, 0.08);
   --accent-mark: #8c939d;
 
@@ -116,8 +116,8 @@
   --band-suspect-text: #fb923c;
   --band-ai-text: #f87171;
 
-  --text-primary: #ededed;
-  --text-secondary: #b4bac3;
+  --text-primary: #f8f9fa;
+  --text-secondary: #e9ecef;
   --text-muted: #8c939d;
 
   --gauge-track: #232d3b;
@@ -247,21 +247,21 @@ button {
 /* Wordmark desenhado (static/brand/): o traço herda a cor do tema,
    a pupila do "p" é o amarelo da marca nos dois temas. */
 .logo-group {
-    display: flex;
-    align-items: center;
-    color: var(--text-primary);
-    border-radius: var(--radius-control);
-    transition: var(--theme-transition);
+  display: flex;
+  align-items: center;
+  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  transition: var(--theme-transition);
 }
 
 .logo-wordmark {
-    display: block;
-    height: 28px;
-    width: auto;
+  display: block;
+  height: 28px;
+  width: auto;
 }
 
 .logo-pupil {
-    fill: var(--accent);
+  fill: var(--accent);
 }
 
 /* --- Interruptor de tema --- */
