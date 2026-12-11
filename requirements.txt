@@ -1,10 +1,14 @@
-# Instalação completa: servidor + detector neural (Hugging Face) + CLIP.
+# Instalação completa: servidor + detector neural + CLIP.
 -r requirements-core.txt
 
 # Deep learning. Faixas em vez de versões exatas: o torch publica wheels
 # diferentes por plataforma/CUDA. O limite superior evita uma major nova
 # quebrar a API usada em analyzers/neural_analyzer.py e clip_analyzer.py.
+# Testado com torch 2.15, transformers 5.27, onnxruntime 1.32, sentence-transformers 6.3.
 torch>=2.9,<3
 torchvision>=0.24,<1
-transformers>=5.4,<6  # o Community Forensics exige >=5.4 (pré-processamento correto)
+transformers>=5.27,<6       # o Smaug usa a arquitetura embedding_gemma2
+sentence-transformers>=6,<7  # carrega o Smaug
+onnxruntime>=1.20,<2         # roda o GPTTrace (ONNX)
+huggingface_hub>=1,<3
 open-clip-torch>=2.24,<5
