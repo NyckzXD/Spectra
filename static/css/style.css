@@ -2,8 +2,9 @@
    SPECTRA — Detector forense de imagens geradas por IA
 
    Regras da casa deste arquivo:
-   - Paleta "Deep Sea Sunshine": navy #00274C (tinta no claro, subtom do
-     quase-preto no escuro), azul #11296B para o que é interativo, cinza #EDEDED de chão,
+   - Paleta "Deep Sea Sunshine": navy #00274C (tinta no claro), azul #11296B
+     para o que é interativo, cinza #EDEDED de chão; no escuro, grafites
+     neutros (#212529 chão, #343A40 superfície) e tinta gelo #F8F9FA,
      amarelo #FFCB05 só na ação principal, no logo e na varredura (o âmbar
      do veredito "inconclusivo" continua sendo dele). Outfit + Inter.
    - Superfícies separadas por degrau de tom; bordas discretas só onde a
@@ -90,8 +91,9 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Quase preto com subtom do navy: a profundidade se sente, não se vê.
-       Neutros sem azul; o amarelo segue como único acento. */
+  /* Grafites neutros, sem subtom azul: chão #212529, superfícies #343A40
+       e degraus mais claros para o que fica por cima. Tinta gelo #F8F9FA;
+       o amarelo segue como único acento. */
   --bg-page: #212529;
   --bg-white: #343a40;
   --bg-muted: #495057;
@@ -118,9 +120,10 @@
 
   --text-primary: #f8f9fa;
   --text-secondary: #e9ecef;
-  --text-muted: #8c939d;
+  /* 5.6:1 sobre #343A40 e 7.4:1 sobre #212529 */
+  --text-muted: #adb5bd;
 
-  --gauge-track: #232d3b;
+  --gauge-track: #495057;
   --lightbox-bg: rgba(5, 7, 10, 0.92);
 }
 

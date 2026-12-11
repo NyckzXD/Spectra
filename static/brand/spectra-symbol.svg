@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
   <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
-  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <rect width="64" height="64" rx="16" fill="#212529"/>
   <circle cx="32" cy="32" r="13.76" fill="none" stroke="#F8F9FA" stroke-width="10.32"/>
   <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
 </svg>
