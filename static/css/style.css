@@ -2,7 +2,10 @@
    SPECTRA — Detector forense de imagens geradas por IA
 
    Regras da casa deste arquivo:
-   - Cores da marca mantidas (azul #59A5D8, Outfit + Inter).
+   - Paleta "Deep Sea Sunshine": navy #00274C (tinta no claro, subtom do
+     quase-preto no escuro), azul #11296B para o que é interativo, cinza #EDEDED de chão,
+     amarelo #FFCB05 só na ação principal, no logo e na varredura (o âmbar
+     do veredito "inconclusivo" continua sendo dele). Outfit + Inter.
    - Superfícies separadas por degrau de tom; bordas discretas só onde a
      interface precisa (cards, tabela, área de soltar). Sem gradientes,
      sem sombras em repouso, sem brilho.
@@ -14,20 +17,24 @@
 :root {
     color-scheme: light;
 
-    --bg-page: #F4F6F8;
+    --bg-page: #EDEDED;
     --bg-white: #FFFFFF;
-    --bg-muted: #EEF1F5;
-    --bg-muted-strong: #E3E8EE;
+    --bg-muted: #EEF0F3;
+    --bg-muted-strong: #E1E5EB;
 
-    --border-light: #E2E8F0;
-    --border-medium: #CBD5E1;
+    --border-light: #DDE1E7;
+    --border-medium: #C2C9D3;
 
-    --accent: #59A5D8;
-    --accent-soft: #EAF4FB;
-    /* Fundo de botão com texto branco e texto em destaque: contraste AA */
-    --accent-strong: #276FA8;
-    --accent-strong-hover: #1F5E8F;
-    --accent-text: #276FA8;
+    /* Amarelo: preenchimento da ação, sempre com texto navy (9.9:1) */
+    --accent: #FFCB05;
+    --accent-hover: #FFDB57;
+    --on-accent: #00274C;
+    --accent-soft: #FFF5CC;
+    /* Azul interativo: links, ícones, foco, etiquetas (11.5:1 sobre o chão) */
+    --accent-text: #11296B;
+    --accent-text-soft: #E7EBF4;
+    /* Marcadores de lista e borda do card principal */
+    --accent-mark: #11296B;
 
     --color-real-bg: #ECFDF5;
     --color-inconclusive-bg: #FFFBEB;
@@ -46,12 +53,13 @@
     --band-suspect-text: #C2410C;
     --band-ai-text: #B91C1C;
 
-    --text-primary: #0F172A;
-    --text-secondary: #475569;
-    --text-muted: #5E6E84;
+    --text-primary: #00274C;
+    --text-secondary: #3D5470;
+    --text-muted: #526379;
 
-    --gauge-track: #E2E8F0;
-    --lightbox-bg: rgba(15, 23, 42, 0.82);
+    --gauge-track: #E1E5EB;
+    --lightbox-bg: rgba(0, 26, 51, 0.88);
+    --caption-bg: rgba(0, 26, 51, 0.8);
 
     --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -79,16 +87,20 @@
 [data-theme="dark"] {
     color-scheme: dark;
 
-    --bg-page: #0A0B0D;
-    --bg-white: #131519;
-    --bg-muted: #1C1F25;
-    --bg-muted-strong: #262A32;
+    /* Quase preto com subtom do navy: a profundidade se sente, não se vê.
+       Neutros sem azul; o amarelo segue como único acento. */
+    --bg-page: #0A0E14;
+    --bg-white: #111720;
+    --bg-muted: #19212D;
+    --bg-muted-strong: #232D3B;
 
-    --border-light: rgba(255, 255, 255, 0.08);
-    --border-medium: rgba(255, 255, 255, 0.16);
+    --border-light: rgba(237, 237, 237, 0.08);
+    --border-medium: rgba(237, 237, 237, 0.16);
 
-    --accent-soft: rgba(89, 165, 216, 0.14);
-    --accent-text: #72B8E5;
+    --accent-soft: rgba(255, 203, 5, 0.10);
+    --accent-text: #DCE1E8;
+    --accent-text-soft: rgba(237, 237, 237, 0.08);
+    --accent-mark: #8C939D;
 
     --color-real-bg: rgba(16, 185, 129, 0.14);
     --color-inconclusive-bg: rgba(245, 158, 11, 0.14);
@@ -101,12 +113,12 @@
     --band-suspect-text: #FB923C;
     --band-ai-text: #F87171;
 
-    --text-primary: #F5F7FA;
-    --text-secondary: #C0C6D4;
-    --text-muted: #8E9AAE;
+    --text-primary: #EDEDED;
+    --text-secondary: #B4BAC3;
+    --text-muted: #8C939D;
 
-    --gauge-track: #262A32;
-    --lightbox-bg: rgba(3, 7, 18, 0.9);
+    --gauge-track: #232D3B;
+    --lightbox-bg: rgba(5, 7, 10, 0.92);
 }
 
 /* --- Reset --- */
@@ -180,8 +192,8 @@ button {
     top: -100px;
     z-index: 200;
     padding: 10px 16px;
-    background: var(--accent-strong);
-    color: #FFFFFF;
+    background: var(--accent);
+    color: var(--on-accent);
     font-size: var(--fs-sm);
     font-weight: 600;
     border-radius: var(--radius-control);
@@ -240,6 +252,7 @@ button {
     align-items: center;
     justify-content: center;
     background: var(--accent);
+    color: var(--on-accent);
     border-radius: var(--radius-panel);
 }
 
@@ -314,7 +327,7 @@ button {
 }
 
 [data-theme="dark"] .moon-icon {
-    color: var(--accent-text);
+    color: var(--accent);
 }
 
 /* ============================================
@@ -340,12 +353,12 @@ button {
 }
 
 .primary-btn {
-    background: var(--accent-strong);
-    color: #FFFFFF;
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
 .primary-btn:hover {
-    background: var(--accent-strong-hover);
+    background: var(--accent-hover);
 }
 
 .secondary-btn {
@@ -485,11 +498,11 @@ button {
 }
 
 .upload-card:hover {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 .upload-card.dragover {
-    border-color: var(--accent-strong);
+    border-color: var(--accent-text);
     background: var(--accent-soft);
 }
 
@@ -1089,7 +1102,7 @@ button {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--accent-mark);
 }
 
 .info-panel {
@@ -1159,7 +1172,7 @@ button {
 }
 
 .analysis-card--primary {
-    border-color: color-mix(in srgb, var(--accent) 50%, var(--border-light));
+    border-color: color-mix(in srgb, var(--accent-mark) 50%, var(--border-light));
 }
 
 .card-header {
@@ -1199,7 +1212,7 @@ button {
 .card-tag {
     flex-shrink: 0;
     padding: 4px 10px;
-    background: var(--accent-soft);
+    background: var(--accent-text-soft);
     border-radius: var(--radius-control);
     font-size: var(--fs-xs);
     font-weight: 600;
@@ -1422,7 +1435,7 @@ button {
     align-items: center;
     gap: 4px;
     padding: 4px 8px;
-    background: rgba(15, 23, 42, 0.78);
+    background: var(--caption-bg);
     border-radius: var(--radius-control);
     font-size: var(--fs-xs);
     font-weight: 600;
