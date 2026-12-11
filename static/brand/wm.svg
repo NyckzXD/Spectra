@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0 -14.25 276.65 76.5" role="img" aria-label="spectra">
+  <g fill="none" stroke="#00274C" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(6.55 0)" d="M 23.3,10.85 C 21,7.55 17.4,6.25 11.1,6.25 C 4.8,6.25 0,9.35 0,14.25 C 0,19.85 6.3,20.5 11.5,22 C 16.7,23.5 23,24.15 23,29.75 C 23,34.65 18.2,37.75 11.9,37.75 C 5.6,37.75 2,36.45 -0.3,33.15"/>
+    <path transform="translate(44.95 0)" d="M 0,6.25 V 56"/>
+    <path transform="translate(44.95 0)" d="M 0,22 A 15.75,15.75 0 1 1 31.5,22 A 15.75,15.75 0 1 1 0,22"/>
+    <path transform="translate(91.55 0)" d="M 0.08,23.6 H 31.42 A 15.75,15.75 0 1 0 27.08,32.94"/>
+    <path transform="translate(138.15 0)" d="M 27.45,11.46 A 15.75,15.75 0 1 0 27.45,32.54"/>
+    <path transform="translate(184.2 0)" d="M 0,-8 V 28 Q 0,37.75 10,37.75"/>
+    <path transform="translate(184.2 0)" d="M -5,6.25 H 12"/>
+    <path transform="translate(210.3 0)" d="M 0,6.25 V 37.75"/>
+    <path transform="translate(210.3 0)" d="M 0,25 C 0,12.5 6,6.25 15.5,6.25"/>
+    <path transform="translate(238.9 0)" d="M 31.5,22 A 15.75,15.75 0 1 0 0,22 A 15.75,15.75 0 1 0 31.5,22"/>
+    <path transform="translate(238.9 0)" d="M 31.5,6.25 V 37.75"/>
+  </g>
+  <circle cx="60.7" cy="22" r="4.4" fill="#FFCB05"/>
+</svg>
