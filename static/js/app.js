@@ -632,7 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const cardDefs = [
             { key: 'metadata', icon: '', title: 'Análise de Metadados', desc: 'EXIF, C2PA, assinaturas de IA' },
-            { key: 'neural', icon: '', title: 'Detector Neural (Hugging Face)', desc: 'Média de 3 classificadores pré-treinados — define o score' },
+            { key: 'neural', icon: '', title: 'Detector Neural (Hugging Face)', desc: 'GPTTrace v7 + Smaug, treinados em geradores de 2025–26 — define o score' },
             { key: 'clip', icon: '', title: 'Representação Latente (CLIP)', desc: 'Espaço latente multimodal ViT' },
             { key: 'wavelet', icon: '', title: 'Análise Wavelet (DWT)', desc: 'Decomposição multi-escala e textura' },
             { key: 'spectral', icon: '', title: 'Análise Espectral (FFT)', desc: 'Domínio de frequência e picos' },
