@@ -238,31 +238,24 @@ button {
     justify-content: space-between;
 }
 
+/* Wordmark desenhado (static/brand/): o traço herda a cor do tema,
+   a pupila do "p" é o amarelo da marca nos dois temas. */
 .logo-group {
     display: flex;
     align-items: center;
-    gap: 10px;
-}
-
-.logo-icon {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: var(--on-accent);
-    border-radius: var(--radius-panel);
-}
-
-.logo-text {
-    font-family: var(--font-display);
-    font-size: var(--fs-lg);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1;
     color: var(--text-primary);
+    border-radius: var(--radius-control);
+    transition: var(--theme-transition);
+}
+
+.logo-wordmark {
+    display: block;
+    height: 28px;
+    width: auto;
+}
+
+.logo-pupil {
+    fill: var(--accent);
 }
 
 /* --- Interruptor de tema --- */

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spectra — Identidade visual</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="spectra-symbol.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        /* Guia de marca do Spectra. Os SVGs do logo ficam nesta mesma pasta. */
+        :root {
+            --navy: #00274C;
+            --blue: #11296B;
+            --yellow: #FFCB05;
+            --ground: #EDEDED;
+            --ink-dark: #0A0E14;
+            --white: #FFFFFF;
+            --muted: #526379;
+            --line: #DDE1E7;
+            --display: 'Outfit', system-ui, sans-serif;
+            --body: 'Inter', system-ui, sans-serif;
+            --margin: clamp(20px, 5vw, 80px);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--body);
+            font-size: 16px;
+            line-height: 1.55;
+            color: var(--navy);
+            background: var(--ground);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a { color: var(--blue); }
+
+        .wrap { max-width: 1280px; margin: 0 auto; padding: 0 var(--margin); }
+
+        /* Capa */
+        .cover {
+            background: var(--white);
+            border-bottom: 1px solid var(--line);
+            padding: clamp(56px, 9vw, 120px) 0 clamp(40px, 6vw, 72px);
+        }
+        .cover .wm-hero { width: min(640px, 100%); height: auto; display: block; }
+        .cover-meta {
+            display: flex; flex-wrap: wrap; gap: 8px 32px;
+            margin-top: 48px; font-size: 14px; color: var(--muted);
+        }
+        .cover-meta b { color: var(--navy); font-weight: 600; }
+
+        /* Seções */
+        section { padding: clamp(48px, 7vw, 96px) 0; border-bottom: 1px solid var(--line); }
+        .eyebrow {
+            font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+            text-transform: uppercase; color: var(--muted); margin-bottom: 12px;
+        }
+        h2 {
+            font-family: var(--display); font-weight: 700;
+            font-size: clamp(28px, 3.2vw, 40px); line-height: 1.1; margin-bottom: 16px;
+        }
+        h3 { font-family: var(--display); font-weight: 700; font-size: 18px; margin-bottom: 6px; }
+        .lede { max-width: 62ch; color: #3D5470; }
+        .lede + .lede { margin-top: 12px; }
+
+        .grid { display: grid; gap: 16px; margin-top: 40px; }
+        .g2 { grid-template-columns: repeat(2, 1fr); }
+        .g3 { grid-template-columns: repeat(3, 1fr); }
+        .g4 { grid-template-columns: repeat(4, 1fr); }
+        @media (max-width: 860px) { .g2, .g3, .g4 { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 560px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+
+        .card { border-radius: 8px; overflow: hidden; background: var(--white); border: 1px solid var(--line); }
+        .stage {
+            aspect-ratio: 16 / 9; display: grid; place-items: center; padding: 12%;
+        }
+        .stage .wm { width: 100%; height: auto; }
+        .stage .sym { width: 34%; height: auto; }
+        .caption { padding: 14px 16px 16px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
+        .caption b { display: block; color: var(--navy); font-weight: 600; margin-bottom: 2px; }
+        .caption a { font-weight: 500; }
+
+        .on-white { background: var(--white); }
+        .on-ground { background: var(--ground); }
+        .on-dark { background: var(--ink-dark); }
+        .on-navy { background: var(--navy); }
+        .on-yellow { background: var(--yellow); }
+        .mono-blue { color: var(--blue); }
+
+        /* Conceito */
+        .concept { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; margin-top: 40px; }
+        @media (max-width: 860px) { .concept { grid-template-columns: 1fr; } }
+        .concept-art {
+            background: var(--white); border: 1px solid var(--line); border-radius: 8px;
+            aspect-ratio: 4 / 3; display: grid; place-items: center;
+        }
+        .concept-art svg { width: 42%; height: auto; }
+        .points { list-style: none; display: grid; gap: 20px; }
+        .points li { padding-left: 20px; position: relative; color: #3D5470; }
+        .points li::before {
+            content: ""; position: absolute; left: 0; top: 0.6em;
+            width: 8px; height: 8px; border-radius: 50%; background: var(--blue);
+        }
+        .points li b { color: var(--navy); font-weight: 600; }
+
+        /* Construção */
+        .construct-wrap { margin-top: 40px; background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: clamp(16px, 4vw, 48px); }
+        .construct { width: 100%; height: auto; display: block; }
+        .g-line { stroke: #11296B; stroke-width: 0.35; stroke-dasharray: 2 2; opacity: 0.55; }
+        .g-ring { fill: none; stroke: #EF4444; stroke-width: 0.5; stroke-dasharray: 1.5 1.5; }
+        .g-label { font: 500 4.2px var(--body); fill: #526379; }
+        .specs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; }
+        @media (max-width: 860px) { .specs { grid-template-columns: 1fr 1fr; } }
+        .spec { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+        .spec .n { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1; }
+        .spec .l { font-size: 14px; color: var(--muted); margin-top: 6px; }
+
+        /* Área de proteção */
+        .clear-wrap { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 40px; }
+        @media (max-width: 860px) { .clear-wrap { grid-template-columns: 1fr; } }
+        .clear-box { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 24px; display: grid; place-items: center; }
+        .clear { width: 100%; height: auto; }
+        .c-zone { fill: rgba(255, 203, 5, 0.18); stroke: #E0B000; stroke-width: 0.5; stroke-dasharray: 2 2; }
+        .c-box { fill: none; stroke: #11296B; stroke-width: 0.4; stroke-dasharray: 1.5 1.5; }
+        .c-x { fill: #FFFFFF; stroke: #E0B000; stroke-width: 0.5; }
+        .c-xt { font: 600 7px var(--body); fill: #00274C; text-anchor: middle; }
+        .min-sizes { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 24px; display: grid; gap: 22px; align-content: center; }
+        .min-row { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }
+        .min-row .wm { height: auto; }
+        .min-row b { color: var(--navy); font-weight: 600; }
+
+        /* Cores */
+        .swatch { border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--white); }
+        .chip { height: 132px; display: flex; align-items: flex-end; padding: 14px 16px; font-family: var(--display); font-weight: 700; font-size: 20px; }
+        .swatch .meta { padding: 14px 16px 16px; font-size: 14px; color: var(--muted); }
+        .swatch .meta b { display: block; color: var(--navy); font-weight: 600; }
+        .swatch code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 13px; color: var(--navy); }
+        .ratio-bar { display: flex; height: 40px; border-radius: 8px; overflow: hidden; margin-top: 16px; border: 1px solid var(--line); }
+        .ratio-bar span { display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+
+        /* Tipografia */
+        .type-card { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 28px; }
+        .type-card .big { font-size: clamp(56px, 7vw, 88px); line-height: 1; margin: 12px 0 16px; }
+        .type-card .set { font-size: 14px; color: var(--muted); }
+        .scale { margin-top: 16px; background: var(--white); border: 1px solid var(--line); border-radius: 8px; }
+        .scale-row { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: baseline; padding: 14px 24px; border-top: 1px solid var(--line); }
+        .scale-row:first-child { border-top: 0; }
+        .scale-row .k { font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+
+        /* Usos incorretos */
+        .dont .stage { position: relative; }
+        .dont .tag {
+            position: absolute; top: 10px; left: 10px; width: 24px; height: 24px; border-radius: 50%;
+            background: #B91C1C; color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700;
+        }
+        .stretch { transform: scaleX(1.35) scaleY(0.8); }
+        .tilt { transform: rotate(-9deg); }
+        .shadow { filter: drop-shadow(4px 6px 0 rgba(17, 41, 107, 0.35)); }
+        .typed { font-family: 'Times New Roman', serif; font-size: clamp(32px, 4vw, 52px); font-weight: 700; }
+
+        /* Aplicações */
+        .nav-mock { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; border-radius: 8px; border: 1px solid var(--line); }
+        .nav-mock + .nav-mock { margin-top: 12px; }
+        .nav-mock .wm-nav { height: 26px; width: auto; display: block; }
+        .nav-mock .btn { font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 4px; background: var(--yellow); color: var(--navy); }
+        .nav-light { background: var(--white); color: var(--navy); }
+        .nav-dark { background: #111720; color: #EDEDED; border-color: #232D3B; }
+
+        .tab-mock { background: #DEE1E6; border-radius: 8px; padding: 10px 10px 0; }
+        .tab { display: inline-flex; align-items: center; gap: 8px; background: var(--white); border-radius: 8px 8px 0 0; padding: 10px 14px; font-size: 13px; max-width: 280px; }
+        .tab svg { width: 16px; height: 16px; flex-shrink: 0; }
+        .tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tab-body { background: var(--white); height: 56px; border-radius: 0 0 8px 8px; }
+
+        .icons { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-top: 16px; background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+        .icons figure { display: grid; gap: 8px; justify-items: center; font-size: 12px; color: var(--muted); }
+
+        .og { aspect-ratio: 1200 / 630; background: var(--navy); border-radius: 8px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 6%; }
+        .og .wm-og { width: 46%; height: auto; }
+        .og p { color: #EDEDED; font-family: var(--display); font-weight: 600; font-size: clamp(16px, 2.3vw, 30px); line-height: 1.2; max-width: 22ch; }
+        .og .scan { position: absolute; left: 0; right: 0; top: 58%; height: 2px; background: var(--yellow); }
+        .og small { color: #8C939D; font-size: clamp(11px, 1.1vw, 14px); }
+
+        footer { padding: 40px 0 64px; font-size: 14px; color: var(--muted); }
+    </style>
+</head>
+
+<body>
+    <header class="cover">
+        <div class="wrap">
+            <p class="eyebrow">Identidade visual · v1</p>
+            <svg class="wm-hero" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg>
+            <div class="cover-meta">
+                <span><b>Produto</b> Detector forense de imagens geradas por IA</span>
+                <span><b>Atualizado</b> dezembro de 2026</span>
+                <span><b>Arquivos</b> <a href="spectra-logo.svg" download>logo</a> · <a href="spectra-logo-dark.svg" download>logo escuro</a> · <a href="spectra-logo-mono.svg" download>mono</a> · <a href="spectra-symbol.svg" download>símbolo</a></span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">01 · Conceito</p>
+                <h2>Uma lente no meio da palavra</h2>
+                <p class="lede">O wordmark é um lettering próprio: minúsculas monolinha, traço grosso e terminais redondos, com letras quase encostadas. Ele é amigável sem ficar infantil, o tom certo para uma ferramenta que dá uma notícia incômoda com calma.</p>
+                <div class="concept">
+                    <div class="concept-art" aria-hidden="true"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+</div>
+                    <ul class="points">
+                        <li><b>A lente.</b> O bojo do <i>p</i> carrega uma pupila amarela. É o olhar que inspeciona a imagem, e é o único ponto de cor da marca.</li>
+                        <li><b>Monolinha.</b> Todas as letras saem do mesmo traço de 12 unidades, com bojos de círculo perfeito. A marca parece desenhada por um instrumento, não digitada.</li>
+                        <li><b>Minúsculas.</b> Nada de caixa-alta gritando. O Spectra fala baixo e mostra a evidência.</li>
+                        <li><b>Amarelo com parcimônia.</b> A pupila, a ação principal e a linha de varredura. Em nenhum outro lugar.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">02 · Versões</p>
+                <h2>Quatro arquivos, um para cada fundo</h2>
+                <p class="lede">Use a versão principal sempre que o fundo for claro. A pupila continua amarela em todas as versões coloridas.</p>
+                <div class="grid g4">
+                    <div class="card"><div class="stage on-white"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
+                        <div class="caption"><b>Principal</b>Navy sobre claro · <a href="spectra-logo.svg" download>SVG</a></div></div>
+                    <div class="card"><div class="stage on-dark"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#EDEDED" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
+                        <div class="caption"><b>Fundo escuro</b>Cinza #EDEDED · <a href="spectra-logo-dark.svg" download>SVG</a></div></div>
+                    <div class="card"><div class="stage on-ground mono-blue"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="currentColor"/></svg></div>
+                        <div class="caption"><b>Monocromática</b>Herda a cor do texto · <a href="spectra-logo-mono.svg" download>SVG</a></div></div>
+                    <div class="card"><div class="stage on-ground"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+</div>
+                        <div class="caption"><b>Símbolo</b>Favicon, app, avatar · <a href="spectra-symbol.svg" download>SVG</a></div></div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">03 · Construção</p>
+                <h2>Uma grade de 44 unidades</h2>
+                <p class="lede">A altura-x mede 44 unidades. Os bojos de <i>p</i>, <i>e</i>, <i>c</i> e <i>a</i> são o mesmo círculo de raio 16. As horizontais (barra do <i>e</i>, travessa do <i>t</i>) usam 10 unidades em vez de 12: o olho lê linhas horizontais como mais grossas, e a compensação mantém o peso uniforme.</p>
+                <div class="construct-wrap"><svg class="construct" viewBox="-10 -22 366.09 92" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/><g><line x1="-6" x2="280.09" y1="-14" y2="-14" class="g-line"/><text x="284.09" y="-12.4" class="g-label">ascendente</text><line x1="-6" x2="280.09" y1="0" y2="0" class="g-line"/><text x="284.09" y="1.6" class="g-label">altura-x</text><line x1="-6" x2="280.09" y1="22" y2="22" class="g-line"/><text x="284.09" y="23.6" class="g-label">eixo</text><line x1="-6" x2="280.09" y1="44" y2="44" class="g-line"/><text x="284.09" y="45.6" class="g-label">linha de base</text><line x1="-6" x2="280.09" y1="62" y2="62" class="g-line"/><text x="284.09" y="63.6" class="g-label">descendente</text><circle cx="60.2" cy="22" r="16" class="g-ring"/><line x1="60.2" y1="22" x2="76.2" y2="22" class="g-ring"/><text x="56.2" y="-3.5" class="g-label">r 16</text></g></svg></div>
+                <div class="specs">
+                    <div class="spec"><div class="n">12</div><div class="l">traço vertical e curvo</div></div>
+                    <div class="spec"><div class="n">10</div><div class="l">traço horizontal</div></div>
+                    <div class="spec"><div class="n">r 16</div><div class="l">bojo, na linha central</div></div>
+                    <div class="spec"><div class="n">2,6</div><div class="l">espaço entre letras</div></div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">04 · Respiro e tamanho mínimo</p>
+                <h2>Metade da altura-x em volta</h2>
+                <p class="lede">A área de proteção vale metade da altura-x (½x) em cada lado. Nenhum texto, borda ou imagem entra nela.</p>
+                <div class="clear-wrap">
+                    <div class="clear-box"><svg class="clear" viewBox="-24 -38 322.09 124" role="img" aria-label="Spectra"><rect x="-22" y="-36" width="318.09" height="120" class="c-zone"/><rect x="0" y="-14" width="274.09" height="76" class="c-box"/><circle cx="-11.0" cy="-25.0" r="9" class="c-x"/><text x="-11.0" y="-21.6" class="c-xt">½x</text><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
+                    <div class="min-sizes">
+                        <div class="min-row"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg><span><b>96 px</b> confortável</span></div>
+                        <div class="min-row"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg><span><b>72 px</b> mínimo na tela · 20 mm impresso</span></div>
+                        <div class="min-row"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+<span><b>16 px</b> mínimo do símbolo</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">05 · Cores</p>
+                <h2>Deep Sea Sunshine</h2>
+                <p class="lede">Navy de base, azul para o que é clicável, cinza de chão e um amarelo que aparece pouco. É a mesma paleta da interface, nos temas claro e escuro.</p>
+                <div class="grid g3">
+                    <div class="swatch"><div class="chip" style="background:#00274C;color:#EDEDED">Navy</div>
+                        <div class="meta"><b>Tinta</b><code>#00274C</code> · texto, wordmark, símbolo</div></div>
+                    <div class="swatch"><div class="chip" style="background:#11296B;color:#EDEDED">Azul</div>
+                        <div class="meta"><b>Interativo</b><code>#11296B</code> · links, foco, ícones</div></div>
+                    <div class="swatch"><div class="chip" style="background:#FFCB05;color:#00274C">Amarelo</div>
+                        <div class="meta"><b>Acento</b><code>#FFCB05</code> · pupila, ação principal, varredura</div></div>
+                    <div class="swatch"><div class="chip" style="background:#EDEDED;color:#00274C;border-bottom:1px solid #DDE1E7">Cinza</div>
+                        <div class="meta"><b>Chão</b><code>#EDEDED</code> · fundo claro, logo no escuro</div></div>
+                    <div class="swatch"><div class="chip" style="background:#0A0E14;color:#EDEDED">Quase-preto</div>
+                        <div class="meta"><b>Chão escuro</b><code>#0A0E14</code> · fundo do tema escuro</div></div>
+                    <div class="swatch"><div class="chip" style="background:#FFFFFF;color:#00274C;border-bottom:1px solid #DDE1E7">Branco</div>
+                        <div class="meta"><b>Superfície</b><code>#FFFFFF</code> · cards, painéis</div></div>
+                </div>
+                <div class="ratio-bar" aria-label="Proporção de uso das cores">
+                    <span style="flex:70;background:#EDEDED;color:#00274C">Cinza + branco 70%</span>
+                    <span style="flex:20;background:#00274C;color:#EDEDED">Navy 20%</span>
+                    <span style="flex:7;background:#11296B;color:#EDEDED">Azul 7%</span>
+                    <span style="flex:3;background:#FFCB05;color:#00274C">3%</span>
+                </div>
+                <p class="lede" style="margin-top:16px;font-size:14px">Contraste: navy sobre cinza 12,9:1 · navy sobre amarelo 9,9:1 · azul sobre cinza 11,5:1. Amarelo nunca vira cor de texto sobre fundo claro.</p>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">06 · Tipografia</p>
+                <h2>Outfit para títulos, Inter para o resto</h2>
+                <p class="lede">O wordmark é desenhado, não digitado: nunca recrie o logo com uma fonte. Para títulos, a Outfit tem a mesma geometria redonda; para texto e números, a Inter garante leitura em tamanhos pequenos.</p>
+                <div class="grid g2">
+                    <div class="type-card">
+                        <p class="eyebrow">Títulos</p>
+                        <div class="big" style="font-family:var(--display);font-weight:700">Aa 87</div>
+                        <p class="set">Outfit · 600, 700, 800 · Google Fonts, OFL</p>
+                    </div>
+                    <div class="type-card">
+                        <p class="eyebrow">Texto e dados</p>
+                        <div class="big" style="font-family:var(--body);font-weight:500">Aa 87</div>
+                        <p class="set">Inter · 400, 500, 600, 700 · Google Fonts, OFL</p>
+                    </div>
+                </div>
+                <div class="scale">
+                    <div class="scale-row"><span class="k">display</span><span style="font-family:var(--display);font-weight:800;font-size:clamp(32px,4vw,56px);line-height:1.05">Essa imagem é real?</span></div>
+                    <div class="scale-row"><span class="k">24 · lg</span><span style="font-family:var(--display);font-weight:700;font-size:24px">Tende a IA · confiança alta</span></div>
+                    <div class="scale-row"><span class="k">16 · md</span><span style="font-size:16px">O resultado é um indício estatístico, não uma prova.</span></div>
+                    <div class="scale-row"><span class="k">14 · sm</span><span style="font-size:14px;color:#3D5470">GPTTrace v7 e Smaug concordam: score 87 de 100.</span></div>
+                    <div class="scale-row"><span class="k">12 · xs</span><span style="font-size:12px;color:#526379;letter-spacing:0.04em;text-transform:uppercase;font-weight:600">Metadados · C2PA · EXIF</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">07 · Usos incorretos</p>
+                <h2>O que não fazer</h2>
+                <div class="grid g4">
+                    <div class="card dont"><div class="stage on-white"><span class="tag" aria-hidden="true">×</span><div class="stretch" style="width:72%"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div></div>
+                        <div class="caption"><b>Não distorça</b>Escale sempre na proporção.</div></div>
+                    <div class="card dont"><div class="stage on-white"><span class="tag" aria-hidden="true">×</span><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#EF4444"/></svg></div>
+                        <div class="caption"><b>Não troque a pupila</b>Ela é amarela ou da cor do traço.</div></div>
+                    <div class="card dont"><div class="stage on-white"><span class="tag" aria-hidden="true">×</span><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#FFCB05" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#00274C"/></svg></div>
+                        <div class="caption"><b>Não use amarelo no traço</b>Some sobre fundo claro.</div></div>
+                    <div class="card dont"><div class="stage on-white"><span class="tag" aria-hidden="true">×</span><span class="typed" style="color:#00274C">spectra</span></div>
+                        <div class="caption"><b>Não redigite</b>Use os arquivos SVG.</div></div>
+                    <div class="card dont"><div class="stage on-white"><span class="tag" aria-hidden="true">×</span><div class="tilt" style="width:100%"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div></div>
+                        <div class="caption"><b>Não gire</b>O logo fica na horizontal.</div></div>
+                    <div class="card dont"><div class="stage on-white"><span class="tag" aria-hidden="true">×</span><div class="shadow" style="width:100%"><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div></div>
+                        <div class="caption"><b>Sem sombra ou efeito</b>Nada de brilho, contorno ou gradiente.</div></div>
+                    <div class="card dont"><div class="stage" style="background:#11296B"><span class="tag" aria-hidden="true">×</span><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
+                        <div class="caption"><b>Sem contraste baixo</b>Navy sobre azul não se lê.</div></div>
+                    <div class="card dont"><div class="stage" style="background:repeating-linear-gradient(45deg,#C2C9D3 0 10px,#EDEDED 10px 20px)"><span class="tag" aria-hidden="true">×</span><svg class="wm" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg></div>
+                        <div class="caption"><b>Sem fundo carregado</b>Use uma área lisa.</div></div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="wrap">
+                <p class="eyebrow">08 · Aplicações</p>
+                <h2>Onde a marca aparece</h2>
+                <div class="grid g2">
+                    <div>
+                        <h3>Barra de navegação</h3>
+                        <p class="lede" style="font-size:14px;margin-bottom:16px">Wordmark a 26 px de altura, com o traço herdando a cor do tema.</p>
+                        <div class="nav-mock nav-light"><svg class="wm-nav" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg><span class="btn">Analisar imagem</span></div>
+                        <div class="nav-mock nav-dark"><svg class="wm-nav" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg><span class="btn">Analisar imagem</span></div>
+                        <h3 style="margin-top:32px">Aba do navegador</h3>
+                        <div class="tab-mock" style="margin-top:12px">
+                            <div class="tab"><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+<span>Spectra — Detector forense de imagens</span></div>
+                            <div class="tab-body"></div>
+                        </div>
+                        <div class="icons">
+                            <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+<figcaption>128</figcaption></figure>
+                            <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+<figcaption>64</figcaption></figure>
+                            <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+<figcaption>32</figcaption></figure>
+                            <figure><svg class="sym" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Spectra">
+  <!-- Spectra: simbolo "lente" (o bojo do p com a pupila) -->
+  <rect width="64" height="64" rx="16" fill="#00274C"/>
+  <circle cx="32" cy="32" r="13.76" fill="none" stroke="#EDEDED" stroke-width="10.32"/>
+  <circle cx="32" cy="32" r="3.78" fill="#FFCB05"/>
+</svg>
+<figcaption>16</figcaption></figure>
+                        </div>
+                    </div>
+                    <div>
+                        <h3>Card de compartilhamento</h3>
+                        <p class="lede" style="font-size:14px;margin-bottom:16px">1200 × 630. Navy de fundo, a linha de varredura amarela como único gesto.</p>
+                        <div class="og">
+                            <svg class="wm-og" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra"><g fill="none" stroke="#EDEDED" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/></g><circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/></svg>
+                            <span class="scan" aria-hidden="true"></span>
+                            <div>
+                                <p>Essa imagem foi feita por IA?</p>
+                                <small>Detector forense aberto · resultado é indício, não prova</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="wrap">Spectra · identidade visual v1 · arquivos em static/brand/</div>
+    </footer>
+
+    <script>
+        // Tamanhos reais nas demonstrações (os SVGs embutidos não têm largura fixa)
+        document.querySelectorAll('.min-row').forEach((row, i) => {
+            const svg = row.querySelector('svg');
+            if (i < 2) svg.style.width = [96, 72][i] + 'px';
+            else { svg.style.width = '16px'; svg.style.height = '16px'; }
+        });
+        document.querySelectorAll('.icons svg').forEach((svg, i) => {
+            const s = [128, 64, 32, 16][i];
+            svg.style.width = s + 'px'; svg.style.height = s + 'px';
+        });
+    </script>
+</body>
+
+</html>

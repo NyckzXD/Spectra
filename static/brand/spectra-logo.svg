@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -14 274.09 76" role="img" aria-label="Spectra">
+  <!-- Spectra: wordmark principal (fundos claros) -->
+  <g fill="none" stroke="#00274C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(6.3 0)" d="M 23.3,10.6 C 21,7.3 17.4,6 11.1,6 C 4.8,6 0,9.1 0,14 C 0,19.6 6.3,20.5 11.5,22 C 16.7,23.5 23,24.4 23,30 C 23,34.9 18.2,38 11.9,38 C 5.6,38 2,36.7 -0.3,33.4"/>
+    <path transform="translate(44.2 0)" d="M 0,6 V 56"/>
+    <path transform="translate(44.2 0)" d="M 0,22 A 16,16 0 1 1 32,22 A 16,16 0 1 1 0,22"/>
+    <path transform="translate(90.8 0)" stroke-width="10" d="M 2.03,23 H 31.97"/>
+    <path transform="translate(90.8 0)" d="M 31.97,23 A 16,16 0 1 0 24.48,35.57"/>
+    <path transform="translate(137.4 0)" d="M 27.89,11.29 A 16,16 0 1 0 27.89,32.71"/>
+    <path transform="translate(182.89 0)" d="M 0,-8 V 28 Q 0,38 10,38"/>
+    <path transform="translate(182.89 0)" stroke-width="10" d="M -5.5,6 H 12.5"/>
+    <path transform="translate(207.99 0)" d="M 0,6 V 38"/>
+    <path transform="translate(207.99 0)" d="M 0,25 C 0,12.5 6,6 15.5,6"/>
+    <path transform="translate(236.09 0)" d="M 32,22 A 16,16 0 1 0 0,22 A 16,16 0 1 0 32,22"/>
+    <path transform="translate(236.09 0)" d="M 32,6 V 38"/>
+  </g>
+  <circle cx="60.2" cy="22" r="4.4" fill="#FFCB05"/>
+</svg>
