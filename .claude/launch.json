@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "spectra",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["app.py"],
+      "env": { "SPECTRA_PORT": "5055" },
+      "port": 5055
+    }
+  ]
+}

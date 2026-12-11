@@ -15,14 +15,48 @@ document.addEventListener('DOMContentLoaded', () => {
         return Number.isFinite(n) ? n : fallback;
     }
 
+    function prefersReducedMotion() {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    // --- Ícones (SVG decorativos, herdam a cor do texto) ---
+    function svgIcon(paths, size = 18) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+    }
+
+    const ICONS = {
+        metadata: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+        neural: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+        clip: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+        wavelet: '<path d="M2 12c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0 3.5 3 5 0"/>',
+        spectral: '<line x1="4" y1="20" x2="4" y2="14"/><line x1="9" y1="20" x2="9" y2="6"/><line x1="14" y1="20" x2="14" y2="10"/><line x1="19" y1="20" x2="19" y2="3"/>',
+        noise: '<circle cx="5" cy="5" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="13" r="1"/><circle cx="5" cy="19" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="19" cy="19" r="1"/>',
+        statistical: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+        artifacts: '<circle cx="12" cy="12" r="9"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>',
+        info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+        alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+        check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+        split: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+        minus: '<circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/>'
+    };
+
     // --- DOM References ---
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
+    const selectFileBtn = document.getElementById('selectFileBtn');
+    const uploadError = document.getElementById('uploadError');
     const analyzeBtn = document.getElementById('analyzeBtn');
     const cancelBtn = document.getElementById('cancelBtn');
+    const cancelAnalysisBtn = document.getElementById('cancelAnalysisBtn');
     const retryBtn = document.getElementById('retryBtn');
     const resetBtn = document.getElementById('resetBtn');
     const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const loadingTitle = document.getElementById('loadingTitle');
+    const loadingElapsed = document.getElementById('loadingElapsed');
+    const loadingHint = document.getElementById('loadingHint');
+    const errorTitle = document.getElementById('errorTitle');
+    const scoreGauge = document.getElementById('scoreGauge');
+    const scoreScale = document.getElementById('scoreScale');
 
     const uploadSection = document.getElementById('uploadSection');
     const loadingSection = document.getElementById('loadingSection');
@@ -96,21 +130,35 @@ document.addEventListener('DOMContentLoaded', () => {
         return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
     }
 
-    function showSection(section) {
+    // Troca a tela visível e leva o foco junto, para teclado e leitor de tela.
+    function showSection(section, focusTarget) {
         [uploadSection, loadingSection, resultsSection, errorSection].forEach(s => {
             s.classList.add('hidden');
         });
         section.classList.remove('hidden');
+        if (focusTarget) focusTarget.focus();
     }
 
     // Mesmas faixas de get_verdict (app.py): 0–25 real, 26–40 tendência real,
     // 41–59 inconclusivo, 60–74 suspeito, 75–100 IA.
-    function getColorForScore(score) {
-        if (score <= 25) return '#10B981';
-        if (score <= 40) return '#84CC16';
-        if (score <= 59) return '#F59E0B';
-        if (score <= 74) return '#F97316';
-        return '#EF4444';
+    function getBandForScore(score) {
+        if (score <= 25) return 'real';
+        if (score <= 40) return 'lean-real';
+        if (score <= 59) return 'inconclusive';
+        if (score <= 74) return 'suspect';
+        return 'ai';
+    }
+
+    // Cores das faixas vêm do CSS (--band-*), com variante legível para texto (--band-*-text).
+    function bandVar(score, kind = 'fill') {
+        const band = getBandForScore(score);
+        return kind === 'text' ? `var(--band-${band}-text)` : `var(--band-${band})`;
+    }
+
+    function resolveBandColor(score, kind = 'fill') {
+        const band = getBandForScore(score);
+        const name = kind === 'text' ? `--band-${band}-text` : `--band-${band}`;
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#64748B';
     }
 
     // Igual a MAX_CONTENT_LENGTH do servidor.
@@ -135,34 +183,54 @@ document.addEventListener('DOMContentLoaded', () => {
         // Switch from upload content to preview
         uploadContent.classList.add('hidden');
         uploadPreview.classList.remove('hidden');
+        // O botão que abriu o seletor sumiu: o foco vai para a próxima ação.
+        analyzeBtn.focus();
     }
 
     function resetUpload() {
         selectedFile = null;
         fileInput.value = '';
+        clearUploadError();
         uploadContent.classList.remove('hidden');
         uploadPreview.classList.add('hidden');
-        uploadPreviewImg.src = '';
+        uploadPreviewImg.removeAttribute('src');
+    }
+
+    // Erro de validação aparece dentro do card de upload, sem trocar de tela.
+    function showUploadError(message) {
+        uploadError.textContent = message;
+    }
+
+    function clearUploadError() {
+        uploadError.textContent = '';
     }
 
     function handleFile(file) {
         if (!file || !file.type.match('image.*')) {
-            showError('Selecione um arquivo de imagem válido (JPEG, PNG, WebP, BMP, TIFF).');
+            showUploadError('Esse arquivo não é uma imagem. Envie um PNG, JPEG, WebP, BMP ou TIFF.');
             return;
         }
 
         if (file.size > MAX_UPLOAD_BYTES) {
-            showError(`O arquivo excede o limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`);
+            showUploadError(`A imagem tem ${formatFileSize(file.size)} e passa do limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB. Envie um arquivo menor.`);
             return;
         }
 
+        clearUploadError();
         showPreview(file);
     }
 
     // --- Event Listeners ---
+    // Clique em qualquer ponto do card abre o seletor (atalho para mouse);
+    // o botão "Selecionar imagem" é o caminho acessível por teclado.
     dropZone.addEventListener('click', (e) => {
         if (e.target.closest('.primary-btn') || e.target.closest('.secondary-btn')) return;
         if (!uploadPreview.classList.contains('hidden')) return;
+        fileInput.click();
+    });
+
+    selectFileBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         fileInput.click();
     });
 
@@ -182,6 +250,8 @@ document.addEventListener('DOMContentLoaded', () => {
     dropZone.addEventListener('dragleave', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        // Passar sobre um filho também dispara dragleave: só sai de fato ao deixar o card.
+        if (dropZone.contains(e.relatedTarget)) return;
         dropZone.classList.remove('dragover');
     });
 
@@ -190,6 +260,23 @@ document.addEventListener('DOMContentLoaded', () => {
         e.stopPropagation();
         dropZone.classList.remove('dragover');
         if (e.dataTransfer.files.length) {
+            handleFile(e.dataTransfer.files[0]);
+        }
+    });
+
+    // Soltar fora do card não pode abrir a imagem no lugar da página.
+    // Com a tela de upload visível, a página inteira aceita o arquivo.
+    document.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = uploadSection.classList.contains('hidden') ? 'none' : 'copy';
+        }
+    });
+
+    document.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (uploadSection.classList.contains('hidden')) return;
+        if (e.dataTransfer?.files.length) {
             handleFile(e.dataTransfer.files[0]);
         }
     });
@@ -226,100 +313,138 @@ document.addEventListener('DOMContentLoaded', () => {
     cancelBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         resetUpload();
+        selectFileBtn.focus();
     });
 
     // Retry from error
     retryBtn.addEventListener('click', () => {
-        showSection(uploadSection);
         resetUpload();
+        showSection(uploadSection, selectFileBtn);
     });
 
     // Reset from results
     resetBtn.addEventListener('click', () => {
-        showSection(uploadSection);
         resetUpload();
+        showSection(uploadSection, selectFileBtn);
+    });
+
+    // Cancel a running analysis: volta para a prévia com o mesmo arquivo.
+    cancelAnalysisBtn.addEventListener('click', () => {
+        if (!activeAnalysis) return;
+        activeAnalysis.cancelled = true;
+        activeAnalysis.controller.abort();
+        activeAnalysis = null;
+        stopLoadingFeedback();
+        showSection(uploadSection, analyzeBtn);
     });
 
     // --- Error Display ---
     function showError(message) {
         errorMessage.textContent = message;
-        showSection(errorSection);
+        showSection(errorSection, errorTitle);
+    }
+
+    // O servidor já responde em português; isto cobre respostas sem mensagem.
+    function describeHttpError(status, serverMessage) {
+        if (serverMessage) return serverMessage;
+        if (status === 413) {
+            return `A imagem passa do limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB. Envie um arquivo menor.`;
+        }
+        if (status >= 500) {
+            return 'O servidor encontrou um erro ao analisar a imagem. Tente de novo em instantes.';
+        }
+        if (status >= 400) {
+            return `O servidor recusou a imagem (código ${status}). Confira o formato e tente de novo.`;
+        }
+        return 'A análise falhou por um erro desconhecido. Tente de novo.';
+    }
+
+    // --- Loading feedback: tempo real decorrido, sem etapas simuladas ---
+    let activeAnalysis = null;
+    let elapsedTimer = null;
+    const SLOW_HINT_AFTER_S = 10;
+
+    function formatElapsed(totalSeconds) {
+        if (totalSeconds < 60) return `${totalSeconds} s`;
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `${minutes} min ${seconds} s`;
+    }
+
+    function startLoadingFeedback() {
+        stopLoadingFeedback();
+        const start = performance.now();
+        loadingElapsed.textContent = formatElapsed(0);
+        loadingHint.textContent = '';
+        elapsedTimer = setInterval(() => {
+            const seconds = Math.floor((performance.now() - start) / 1000);
+            loadingElapsed.textContent = formatElapsed(seconds);
+            if (seconds === SLOW_HINT_AFTER_S) {
+                loadingHint.textContent = `Ainda analisando. A primeira análise pode levar até ${ANALYZE_TIMEOUT_MS / 60000} minutos enquanto os modelos são carregados.`;
+            }
+        }, 1000);
+    }
+
+    function stopLoadingFeedback() {
+        clearInterval(elapsedTimer);
+        elapsedTimer = null;
     }
 
     // --- Analysis ---
     async function analyzeImage(file) {
-        showSection(loadingSection);
+        const analysis = { controller: new AbortController(), cancelled: false };
+        activeAnalysis = analysis;
 
-        // Animate loading steps
-        const steps = document.querySelectorAll('.progress-steps .step');
-        let currentStep = 0;
-
-        steps.forEach(s => {
-            s.classList.remove('active', 'done');
-            s.querySelector('.step-icon').textContent = '◯';
-        });
-        steps[0].classList.add('active');
-
-        const stepInterval = setInterval(() => {
-            if (currentStep < steps.length) {
-                steps[currentStep].classList.remove('active');
-                steps[currentStep].classList.add('done');
-                steps[currentStep].querySelector('.step-icon').textContent = '';
-            }
-            currentStep++;
-            if (currentStep < steps.length) {
-                steps[currentStep].classList.add('active');
-            } else {
-                // Loop back for long analyses
-                currentStep = 0;
-                steps.forEach(s => {
-                    s.classList.remove('active', 'done');
-                    s.querySelector('.step-icon').textContent = '◯';
-                });
-                steps[0].classList.add('active');
-            }
-        }, 900);
+        startLoadingFeedback();
+        showSection(loadingSection, loadingTitle);
 
         const formData = new FormData();
         formData.append('image', file);
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+        const timeoutId = setTimeout(() => analysis.controller.abort(), ANALYZE_TIMEOUT_MS);
+        let resultData = null;
 
         try {
             const response = await fetch('/analyze', {
                 method: 'POST',
                 body: formData,
-                signal: controller.signal
+                signal: analysis.controller.signal
             });
 
-            clearTimeout(timeoutId);
-            clearInterval(stepInterval);
+            const data = await response.json().catch(() => null);
 
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.error || `Erro HTTP ${response.status}`);
+            if (analysis.cancelled) return;
+            if (analysis.controller.signal.aborted) {
+                throw new DOMException('Tempo esgotado', 'AbortError');
             }
 
-            const data = await response.json();
-
-            if (data.success === false) {
-                showError(data.error || 'A análise falhou por um erro desconhecido.');
+            if (!response.ok || !data || data.success === false) {
+                showError(describeHttpError(response.status, data?.error));
                 return;
             }
 
-            renderResults(data);
+            resultData = data;
 
         } catch (error) {
-            clearTimeout(timeoutId);
-            clearInterval(stepInterval);
+            // Cancelado pelo usuário: a tela já voltou para a prévia.
+            if (analysis.cancelled) return;
             console.error('Analysis failed:', error);
             if (error.name === 'AbortError') {
-                showError(`A análise passou de ${ANALYZE_TIMEOUT_MS / 1000} s e foi cancelada. Tente uma imagem menor ou tente de novo em instantes.`);
+                showError(`A análise passou de ${ANALYZE_TIMEOUT_MS / 1000} s e foi interrompida. Tente uma imagem menor ou tente de novo em instantes.`);
                 return;
             }
-            showError(error.message || 'Falha ao conectar com o servidor de análise. Verifique sua conexão.');
+            // fetch() só rejeita por falha de rede; a mensagem do navegador vem em inglês.
+            showError('Não foi possível falar com o servidor de análise. Confira se o Spectra está rodando e tente de novo.');
+        } finally {
+            clearTimeout(timeoutId);
+            if (activeAnalysis === analysis) {
+                activeAnalysis = null;
+                stopLoadingFeedback();
+            }
         }
+
+        // Fora do try: um erro de renderização não pode virar "falha de rede".
+        if (resultData) renderResults(resultData);
     }
 
     // --- Results Rendering ---
@@ -328,7 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showSection(resultsSection);
 
         renderImageInfo(data.image_info, data.processing_time);
-        drawScoreGauge(data.score, true);
+        drawScoreGauge(data.score, !prefersReducedMotion());
         renderVerdict(data.score, data.verdict, data.confidence, data.summary);
         renderWarnings(data.warnings);
         renderKeyFindings(data.summary?.key_findings);
@@ -339,7 +464,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         setTimeout(() => {
-            resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            resultsSection.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+            verdictBanner.focus({ preventScroll: true });
         }, 150);
     }
 
@@ -359,10 +485,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderVerdict(score, verdictText, confidence, summary) {
-        const color = getColorForScore(score);
+        const band = getBandForScore(score);
 
         verdictBanner.textContent = verdictText;
-        verdictBanner.style.color = color;
+        verdictBanner.style.color = bandVar(score, 'text');
+
+        // Valor do medidor para leitor de tela (o canvas não tem texto próprio)
+        scoreGauge.setAttribute('aria-label', `Probabilidade de IA: ${score} de 100. ${verdictText}`);
+
+        // Legenda das faixas: destaca a faixa do score atual
+        scoreScale.querySelectorAll('li').forEach(li => {
+            const active = li.dataset.band === band;
+            li.classList.toggle('is-active', active);
+            if (active) li.setAttribute('aria-current', 'true');
+            else li.removeAttribute('aria-current');
+        });
 
         // Confidence badge
         confidenceBadge.className = `confidence-badge ${confidence || 'medium'}`;
@@ -379,7 +516,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Hero border accent
         const verdictHero = document.getElementById('verdictHero');
-        verdictHero.style.borderColor = `${color}30`;
+        verdictHero.style.borderColor = `color-mix(in srgb, ${bandVar(score)} 30%, transparent)`;
     }
 
     // Avisos do servidor (ex.: detector neural indisponível, análise insuficiente).
@@ -408,20 +545,27 @@ document.addEventListener('DOMContentLoaded', () => {
         keyFindingsSection.classList.remove('hidden');
         keyFindingsList.innerHTML = '';
 
-        const icons = ['', '', '', '', ''];
-        findings.forEach((finding, i) => {
+        findings.forEach(finding => {
             const chip = document.createElement('div');
             chip.className = 'finding-chip';
-            chip.innerHTML = `<span class="finding-icon">${icons[i % icons.length]}</span><span>${escapeHtml(finding)}</span>`;
+            chip.innerHTML = `<span class="finding-icon">${svgIcon(ICONS.info, 16)}</span><span>${escapeHtml(finding)}</span>`;
             keyFindingsList.appendChild(chip);
         });
     }
 
+    let gaugeAnimationId = null;
+
     function drawScoreGauge(finalScore, animated = true) {
-        const canvas = document.getElementById('scoreGauge');
+        const canvas = scoreGauge;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         const dpr = window.devicePixelRatio || 1;
+
+        // Uma animação anterior (ex.: troca de tema no meio) não pode sobrescrever o desenho novo.
+        if (gaugeAnimationId !== null) {
+            cancelAnimationFrame(gaugeAnimationId);
+            gaugeAnimationId = null;
+        }
 
         canvas.width = 220 * dpr;
         canvas.height = 220 * dpr;
@@ -433,31 +577,29 @@ document.addEventListener('DOMContentLoaded', () => {
         const centerY = 110;
         const radius = 88;
         const lineWidth = 14;
+        const startAngle = 0.75 * Math.PI;
 
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        const trackColor = isDark ? '#1E293B' : '#E2E8F0';
-        const textColor = isDark ? '#F8FAFC' : '#0F172A';
+        const styles = getComputedStyle(document.documentElement);
+        const trackColor = styles.getPropertyValue('--gauge-track').trim();
+        const textColor = styles.getPropertyValue('--text-primary').trim();
 
-        if (!animated) {
+        function drawFrame(score) {
             ctx.clearRect(0, 0, 220, 220);
 
             // Background track
             ctx.beginPath();
-            ctx.arc(centerX, centerY, radius, 0.75 * Math.PI, 2.25 * Math.PI);
+            ctx.arc(centerX, centerY, radius, startAngle, 2.25 * Math.PI);
             ctx.lineWidth = lineWidth;
             ctx.strokeStyle = trackColor;
             ctx.lineCap = 'round';
             ctx.stroke();
 
             // Progress arc
-            const startAngle = 0.75 * Math.PI;
-            const endAngle = startAngle + (finalScore / 100) * (1.5 * Math.PI);
-            const color = getColorForScore(finalScore);
-
+            const endAngle = startAngle + (score / 100) * (1.5 * Math.PI);
             ctx.beginPath();
             ctx.arc(centerX, centerY, radius, startAngle, endAngle);
             ctx.lineWidth = lineWidth;
-            ctx.strokeStyle = color;
+            ctx.strokeStyle = resolveBandColor(score);
             ctx.lineCap = 'round';
             ctx.stroke();
 
@@ -466,65 +608,30 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.font = `bold 46px Outfit, Inter, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(`${finalScore}`, centerX, centerY - 6);
+            ctx.fillText(`${score}`, centerX, centerY - 6);
 
-            // Label
+            // Label (cor de texto da faixa, legível nos dois temas)
             ctx.font = `600 10px Inter, sans-serif`;
-            ctx.fillStyle = color;
-            ctx.fillText('PROBABILIDADE AI', centerX, centerY + 26);
+            ctx.fillStyle = resolveBandColor(score, 'text');
+            ctx.fillText('PROBABILIDADE IA', centerX, centerY + 26);
+        }
+
+        if (!animated) {
+            drawFrame(finalScore);
             return;
         }
 
-        let currentScore = 0;
         const animationDuration = 2200;
         const startTime = performance.now();
 
         function animate(time) {
-            const elapsed = time - startTime;
-            const progress = Math.min(elapsed / animationDuration, 1);
+            const progress = Math.min((time - startTime) / animationDuration, 1);
             const easeOut = 1 - Math.pow(1 - progress, 3);
-            currentScore = Math.round(easeOut * finalScore);
-
-            ctx.clearRect(0, 0, 220, 220);
-
-            // Background track
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, radius, 0.75 * Math.PI, 2.25 * Math.PI);
-            ctx.lineWidth = lineWidth;
-            ctx.strokeStyle = trackColor;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            // Progress arc
-            const startAngle = 0.75 * Math.PI;
-            const endAngle = startAngle + (currentScore / 100) * (1.5 * Math.PI);
-            const color = getColorForScore(currentScore);
-
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-            ctx.lineWidth = lineWidth;
-            ctx.strokeStyle = color;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            // Score text
-            ctx.fillStyle = textColor;
-            ctx.font = `bold 46px Outfit, Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(`${currentScore}`, centerX, centerY - 6);
-
-            // Label
-            ctx.font = `600 10px Inter, sans-serif`;
-            ctx.fillStyle = color;
-            ctx.fillText('PROBABILIDADE AI', centerX, centerY + 26);
-
-            if (progress < 1) {
-                requestAnimationFrame(animate);
-            }
+            drawFrame(Math.round(easeOut * finalScore));
+            gaugeAnimationId = progress < 1 ? requestAnimationFrame(animate) : null;
         }
 
-        requestAnimationFrame(animate);
+        gaugeAnimationId = requestAnimationFrame(animate);
     }
 
     // --- Analysis Cards ---
@@ -567,22 +674,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const concordanceText = details.concordance_text || '';
 
         let badgeClass = 'badge-partial';
-        let badgeIcon = '';
+        let badgeIcon = ICONS.minus;
         if (concordanceCode === 'consensus_ai') {
             badgeClass = 'badge-consensus-ai';
-            badgeIcon = '';
+            badgeIcon = ICONS.alert;
         } else if (concordanceCode === 'consensus_real') {
             badgeClass = 'badge-consensus-real';
-            badgeIcon = '';
+            badgeIcon = ICONS.check;
         } else if (concordanceCode === 'divergence') {
             badgeClass = 'badge-divergence';
-            badgeIcon = '';
+            badgeIcon = ICONS.split;
         }
 
         let html = `
             <div class="neural-dual-container">
                 <div class="neural-concordance-badge ${badgeClass}">
-                    <span class="badge-icon">${badgeIcon}</span>
+                    <span class="badge-icon">${svgIcon(badgeIcon, 14)}</span>
                     <span class="badge-text">${escapeHtml(concordanceText)}</span>
                 </div>
                 <div class="neural-engines-grid">
@@ -594,23 +701,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const eng = engines[k];
             if (!eng) return;
             const engScore = safeNumber(eng.score, 50);
-            const engColor = getColorForScore(engScore);
             const certClass = eng.certainty === 'Alta' ? 'cert-high' : (eng.certainty === 'Média' ? 'cert-med' : 'cert-low');
             const shortRole = `Motor ${i + 1} • ${eng.role || 'Neural'}`;
 
             html += `
                 <div class="neural-engine-card">
                     <div class="engine-header">
-                        <span class="engine-role-tag">${shortRole}</span>
+                        <span class="engine-role-tag">${escapeHtml(shortRole)}</span>
                         <span class="engine-certainty-badge ${certClass}">${escapeHtml(eng.certainty)}</span>
                     </div>
                     <div class="engine-model-id" title="${escapeHtml(eng.model_id)}">${escapeHtml(eng.model_short || eng.model_id)}</div>
                     <div class="engine-score-row">
-                        <span class="engine-score-val" style="color: ${engColor}">${engScore}%</span>
+                        <span class="engine-score-val" style="color: ${bandVar(engScore, 'text')}">${engScore}%</span>
                         <span class="engine-arch-tag">${escapeHtml(eng.architecture || 'Neural')}</span>
                     </div>
                     <div class="engine-minibar">
-                        <div class="engine-minibar-fill" style="width: ${engScore}%; background-color: ${engColor};"></div>
+                        <div class="engine-minibar-fill" style="width: ${engScore}%; background-color: ${bandVar(engScore)};"></div>
                     </div>
                     <div class="engine-probs-row">
                         <span>IA: <strong>${(safeNumber(eng.ai_prob) * 100).toFixed(1)}%</strong></span>
@@ -630,15 +736,16 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderAnalysisCards(analyses) {
         analysisGrid.innerHTML = '';
 
+        // O detector neural vem primeiro e ocupa mais espaço: é ele que define o score.
         const cardDefs = [
-            { key: 'metadata', icon: '', title: 'Análise de Metadados', desc: 'EXIF, C2PA, assinaturas de IA' },
-            { key: 'neural', icon: '', title: 'Detector Neural (Hugging Face)', desc: 'GPTTrace v7 + Smaug, treinados em geradores de 2025–26 — define o score' },
-            { key: 'clip', icon: '', title: 'Representação Latente (CLIP)', desc: 'Espaço latente multimodal ViT' },
-            { key: 'wavelet', icon: '', title: 'Análise Wavelet (DWT)', desc: 'Decomposição multi-escala e textura' },
-            { key: 'spectral', icon: '', title: 'Análise Espectral (FFT)', desc: 'Domínio de frequência e picos' },
-            { key: 'noise', icon: '', title: 'Análise de Ruído', desc: 'Padrões de ruído Poisson-Gaussiano' },
-            { key: 'statistical', icon: '', title: 'Análise Estatística', desc: 'Benford, entropia de canal e GLCM' },
-            { key: 'artifacts', icon: '', title: 'Análise de Artefatos', desc: 'Gradientes de profundidade e nitidez' }
+            { key: 'neural', icon: ICONS.neural, primary: true, title: 'Detector Neural (Hugging Face)', desc: 'GPTTrace v7 + Smaug, treinados em geradores de 2025–26 — define o score' },
+            { key: 'metadata', icon: ICONS.metadata, title: 'Análise de Metadados', desc: 'EXIF, C2PA, assinaturas de IA' },
+            { key: 'clip', icon: ICONS.clip, title: 'Representação Latente (CLIP)', desc: 'Espaço latente multimodal ViT' },
+            { key: 'wavelet', icon: ICONS.wavelet, title: 'Análise Wavelet (DWT)', desc: 'Decomposição multi-escala e textura' },
+            { key: 'spectral', icon: ICONS.spectral, title: 'Análise Espectral (FFT)', desc: 'Domínio de frequência e picos' },
+            { key: 'noise', icon: ICONS.noise, title: 'Análise de Ruído', desc: 'Padrões de ruído Poisson-Gaussiano' },
+            { key: 'statistical', icon: ICONS.statistical, title: 'Análise Estatística', desc: 'Benford, entropia de canal e GLCM' },
+            { key: 'artifacts', icon: ICONS.artifacts, title: 'Análise de Artefatos', desc: 'Gradientes de profundidade e nitidez' }
         ];
 
         cardDefs.forEach((def, index) => {
@@ -646,10 +753,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!data) return;
 
             const card = document.createElement('div');
-            card.className = 'analysis-card';
+            card.className = def.primary ? 'analysis-card analysis-card--primary' : 'analysis-card';
             card.style.animationDelay = `${index * 0.08}s`;
 
-            const color = getColorForScore(data.score);
+            const cardScore = safeNumber(data.score, 50);
+            const primaryTag = def.primary && !data.failed ? '<span class="card-tag">Define o score</span>' : '';
 
             let contentHTML = '';
 
@@ -689,26 +797,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
-            // Visualization
+            // Visualization (rendered in a footer slot pinned to the bottom of the card)
+            let visualHTML = '';
             if (data.visualization) {
-                contentHTML += `<img src="data:image/png;base64,${escapeHtml(data.visualization)}" class="card-visualization" alt="${def.title}" title="Clique para ampliar">`;
+                visualHTML = `<div class="card-visual"><img src="data:image/png;base64,${escapeHtml(data.visualization)}" class="card-visualization" alt="${def.title}" title="Clique para ampliar"></div>`;
             } else if (def.key === 'statistical' && data.histogram_data) {
-                contentHTML += `<div style="height: 120px; width: 100%; margin-top: 12px;"><canvas id="chart-${def.key}" class="card-visualization"></canvas></div>`;
+                visualHTML = `<div class="card-visual" style="height: 132px;"><canvas id="chart-${def.key}" class="card-visualization"></canvas></div>`;
             }
 
             card.innerHTML = `
                 <div class="card-header">
-                    <span class="card-icon">${def.icon}</span>
-                    <div>
-                        <h3 class="card-title">${def.title}</h3>
-                    </div>
+                    <span class="card-icon">${svgIcon(def.icon, 18)}</span>
+                    <h4 class="card-title">${def.title}</h4>
+                    ${primaryTag}
                 </div>
                 <div class="score-bar-container">
-                    <div class="score-bar-fill" style="background-color: ${color};" data-target="${safeNumber(data.score, 50)}%"></div>
+                    <div class="score-bar-fill" style="background-color: ${bandVar(cardScore)};" data-target="${cardScore}%"></div>
                 </div>
                 <div class="card-content">
-                    <span class="card-score-text" style="color: ${color}">Score: ${safeNumber(data.score, 50)}%</span>
-                    ${contentHTML}
+                    <div class="card-body">
+                        <span class="card-score-text" style="color: ${bandVar(cardScore, 'text')}">Score: ${cardScore}%</span>
+                        ${contentHTML}
+                    </div>
+                    ${visualHTML}
                 </div>
             `;
 

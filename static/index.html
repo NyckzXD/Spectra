@@ -125,19 +125,18 @@
                     <!-- Right: Upload Card -->
                     <div class="upload-card" id="dropZone">
                         <div class="upload-card-content" id="uploadContent">
-                            <div class="upload-icon-wrapper">
+                            <div class="upload-icon-wrapper" aria-hidden="true">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"
-                                    fill="none" stroke="#59A5D8" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round">
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" focusable="false">
                                     <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
                                     <path d="M12 12v6"></path>
                                     <path d="m9 15 3-3 3 3"></path>
                                 </svg>
                             </div>
                             <h2 class="upload-title">Envie uma imagem para análise</h2>
-                            <p class="upload-subtitle">Arraste e solte, clique para selecionar, ou cole do clipboard
-                                <kbd>CTRL+V</kbd>
-                            </p>
+                            <p class="upload-subtitle">Arraste e solte a imagem aqui ou cole com <kbd>Ctrl+V</kbd></p>
+                            <button type="button" id="selectFileBtn" class="primary-btn">Selecionar imagem</button>
                             <div class="upload-formats">
                                 <span class="format-badge">PNG</span>
                                 <span class="format-badge">JPEG</span>
@@ -167,6 +166,9 @@
                             </button>
                             <button id="cancelBtn" class="secondary-btn">Cancelar</button>
                         </div>
+
+                        <!-- Erro de validação do arquivo: fica no próprio card, sem trocar de tela -->
+                        <p id="uploadError" class="upload-error" role="alert"></p>
                     </div>
                 </div>
             </section>
@@ -182,7 +184,7 @@
                             <line x1="12" y1="16" x2="12.01" y2="16" />
                         </svg>
                     </div>
-                    <h2 class="error-title">Erro na Análise</h2>
+                    <h2 class="error-title" id="errorTitle" tabindex="-1">Erro na Análise</h2>
                     <p class="error-message" id="errorMessage"></p>
                     <button id="retryBtn" class="primary-btn">Tentar Novamente</button>
                 </div>
@@ -191,41 +193,20 @@
             <!-- ====== LOADING SECTION ====== -->
             <section id="loadingSection" class="loading-section hidden">
                 <div class="loading-card">
-                    <div class="loading-visual">
+                    <div class="loading-visual" aria-hidden="true">
                         <div class="scanner-ring">
                             <div class="scanner-ring-inner"></div>
                         </div>
                     </div>
-                    <h3 class="loading-text">Analisando Imagem<span class="loading-dots"></span></h3>
-                    <div class="scanner-bar">
+                    <h2 class="loading-text" id="loadingTitle" tabindex="-1">Analisando imagem…</h2>
+                    <div class="scanner-bar" aria-hidden="true">
                         <div class="scanner-line"></div>
                     </div>
-                    <ul class="progress-steps" id="progressSteps">
-                        <li class="step active" data-step="0">
-                            <span class="step-icon">◯</span>
-                            <span>Extraindo Metadados...</span>
-                        </li>
-                        <li class="step" data-step="1">
-                            <span class="step-icon">◯</span>
-                            <span>Análise de Nível de Erro (ELA)...</span>
-                        </li>
-                        <li class="step" data-step="2">
-                            <span class="step-icon">◯</span>
-                            <span>Computando Mapa Espectral (FFT)...</span>
-                        </li>
-                        <li class="step" data-step="3">
-                            <span class="step-icon">◯</span>
-                            <span>Analisando Padrões de Ruído...</span>
-                        </li>
-                        <li class="step" data-step="4">
-                            <span class="step-icon">◯</span>
-                            <span>Análise Estatística de Pixels...</span>
-                        </li>
-                        <li class="step" data-step="5">
-                            <span class="step-icon">◯</span>
-                            <span>Compilando Relatório Forense...</span>
-                        </li>
-                    </ul>
+                    <p class="loading-desc">Os 8 analisadores rodam em paralelo: metadados, detector neural, CLIP,
+                        wavelet, espectro (FFT), ruído, estatística e artefatos.</p>
+                    <p class="loading-elapsed">Tempo decorrido: <span id="loadingElapsed">0&nbsp;s</span></p>
+                    <p class="loading-hint" id="loadingHint" role="status"></p>
+                    <button type="button" id="cancelAnalysisBtn" class="secondary-btn">Cancelar análise</button>
                 </div>
             </section>
 
@@ -235,14 +216,27 @@
                 <div class="verdict-hero" id="verdictHero">
                     <div class="verdict-hero-content">
                         <div class="score-container">
-                            <canvas id="scoreGauge" width="220" height="220"></canvas>
+                            <canvas id="scoreGauge" width="220" height="220" role="img"
+                                aria-label="Probabilidade de IA"></canvas>
                         </div>
                         <div class="verdict-info">
-                            <div class="verdict-banner" id="verdictBanner">Análise Completa</div>
+                            <h2 class="verdict-banner" id="verdictBanner" tabindex="-1">Análise Completa</h2>
                             <div class="confidence-badge" id="confidenceBadge">
-                                <span class="confidence-dot"></span>
+                                <span class="confidence-dot" aria-hidden="true"></span>
                                 <span id="confidenceText">Confiança: —</span>
                             </div>
+                            <ol class="score-scale" id="scoreScale" aria-label="Faixas do score de probabilidade de IA">
+                                <li data-band="real"><span class="score-scale-range">0–25</span><span
+                                        class="score-scale-label">Real</span></li>
+                                <li data-band="lean-real"><span class="score-scale-range">26–40</span><span
+                                        class="score-scale-label">Tendência real</span></li>
+                                <li data-band="inconclusive"><span class="score-scale-range">41–59</span><span
+                                        class="score-scale-label">Inconclusivo</span></li>
+                                <li data-band="suspect"><span class="score-scale-range">60–74</span><span
+                                        class="score-scale-label">Suspeito</span></li>
+                                <li data-band="ai"><span class="score-scale-range">75–100</span><span
+                                        class="score-scale-label">IA</span></li>
+                            </ol>
                             <p class="verdict-summary" id="verdictSummary"></p>
                             <div class="verdict-warnings hidden" id="verdictWarnings" role="alert"></div>
                         </div>

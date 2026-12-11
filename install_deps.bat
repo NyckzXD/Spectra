@@ -1,3 +1,4 @@
+
 @echo off
 echo ============================================================
 echo  Spectra — Instalando dependencias (PyTorch, Transformers, CLIP)
