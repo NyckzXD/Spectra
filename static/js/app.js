@@ -19,6 +19,30 @@ document.addEventListener('DOMContentLoaded', () => {
         return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
+    // --- Números no formato pt-BR (vírgula decimal) ---
+    const LOCALE = 'pt-BR';
+    const numberFormats = {};
+    function formatNumber(value, maxDigits = 3, minDigits = 0) {
+        const key = `${minDigits}-${maxDigits}`;
+        if (!numberFormats[key]) {
+            numberFormats[key] = new Intl.NumberFormat(LOCALE, {
+                minimumFractionDigits: minDigits,
+                maximumFractionDigits: maxDigits
+            });
+        }
+        return numberFormats[key].format(value);
+    }
+
+    const percentFormat = new Intl.NumberFormat(LOCALE, {
+        style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1
+    });
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return `${formatNumber(bytes, 0)} B`;
+        if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, 1, 1)} KB`;
+        return `${formatNumber(bytes / (1024 * 1024), 2, 2)} MB`;
+    }
+
     // --- Ícones (SVG decorativos, herdam a cor do texto) ---
     function svgIcon(paths, size = 18) {
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
@@ -33,102 +57,170 @@ document.addEventListener('DOMContentLoaded', () => {
         noise: '<circle cx="5" cy="5" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="13" r="1"/><circle cx="5" cy="19" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="19" cy="19" r="1"/>',
         statistical: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
         artifacts: '<circle cx="12" cy="12" r="9"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>',
-        info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
         alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
         check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
         split: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
-        minus: '<circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/>'
+        minus: '<circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/>',
+        expand: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'
     };
 
-    // --- DOM References ---
-    const dropZone = document.getElementById('dropZone');
-    const fileInput = document.getElementById('fileInput');
-    const selectFileBtn = document.getElementById('selectFileBtn');
-    const uploadError = document.getElementById('uploadError');
-    const analyzeBtn = document.getElementById('analyzeBtn');
-    const cancelBtn = document.getElementById('cancelBtn');
-    const cancelAnalysisBtn = document.getElementById('cancelAnalysisBtn');
-    const retryBtn = document.getElementById('retryBtn');
-    const resetBtn = document.getElementById('resetBtn');
-    const themeToggleBtn = document.getElementById('themeToggleBtn');
-    const loadingTitle = document.getElementById('loadingTitle');
-    const loadingElapsed = document.getElementById('loadingElapsed');
-    const loadingHint = document.getElementById('loadingHint');
-    const errorTitle = document.getElementById('errorTitle');
-    const scoreGauge = document.getElementById('scoreGauge');
-    const scoreScale = document.getElementById('scoreScale');
+    // --- Rótulos das métricas técnicas (as chaves vêm do backend em inglês) ---
+    const METRIC_LABELS = {
+        ai_prob: 'Probabilidade de IA',
+        real_prob: 'Probabilidade de foto real',
+        anomalous_peaks: 'Picos anômalos',
+        avg_autocorrelation: 'Autocorrelação média',
+        avg_channel_correlation: 'Correlação média entre canais',
+        avg_detail_channel_corr: 'Correlação média do detalhe entre canais',
+        avg_entropy: 'Entropia média',
+        avg_noise_std: 'Desvio-padrão médio do ruído',
+        benford_correlation: 'Correlação com a lei de Benford',
+        benford_deviation: 'Desvio da lei de Benford',
+        channel_correlation_gb: 'Correlação G–B',
+        channel_correlation_rb: 'Correlação R–B',
+        channel_correlation_rg: 'Correlação R–G',
+        detail_corr_gb: 'Correlação do detalhe G–B',
+        detail_corr_rb: 'Correlação do detalhe R–B',
+        detail_corr_rg: 'Correlação do detalhe R–G',
+        edge_orientation_entropy: 'Entropia da orientação das bordas',
+        edge_sharpness_cv: 'Variação da nitidez das bordas (CV)',
+        edge_sharpness_skew: 'Assimetria da nitidez das bordas',
+        energy_coarse: 'Energia na escala grossa',
+        energy_fine: 'Energia na escala fina',
+        energy_medium: 'Energia na escala média',
+        energy_ratio_fine_medium: 'Razão de energia fina/média',
+        energy_ratio_medium_coarse: 'Razão de energia média/grossa',
+        fine_detail_tail_ratio: 'Cauda do detalhe fino',
+        glcm_contrast: 'Contraste (GLCM)',
+        glcm_energy: 'Energia (GLCM)',
+        glcm_homogeneity: 'Homogeneidade (GLCM)',
+        hf_lf_energy_ratio: 'Razão de energia alta/baixa frequência',
+        hf_spectral_flatness: 'Planura espectral em alta frequência',
+        is_jpeg_source: 'Origem JPEG',
+        jpeg_grid_ratio: 'Intensidade da grade JPEG',
+        kurtosis_coarse: 'Curtose na escala grossa',
+        kurtosis_fine: 'Curtose na escala fina',
+        kurtosis_medium: 'Curtose na escala média',
+        motores_apontando_ia: 'Motores apontando IA',
+        n_ai: 'Motores apontando IA',
+        n_real: 'Motores apontando foto real',
+        orientation_coherence: 'Coerência de orientação',
+        peak_strength: 'Força dos picos',
+        poisson_correlation: 'Correlação de Poisson',
+        power_law_fit_r2: 'Ajuste à lei de potência (R²)',
+        sat_mean: 'Saturação média',
+        sat_p90: 'Saturação (percentil 90)',
+        sat_std: 'Desvio da saturação',
+        sim_to_ai: 'Similaridade com imagens de IA',
+        sim_to_real: 'Similaridade com fotos reais',
+        similarity_diff: 'Diferença de similaridade',
+        spatial_detail_cv: 'Variação espacial do detalhe (CV)',
+        spectral_slope_alpha: 'Inclinação espectral (α)',
+        texture_cv: 'Variação da textura (CV)',
+        texture_variance: 'Variância da textura'
+    };
 
-    const uploadSection = document.getElementById('uploadSection');
-    const loadingSection = document.getElementById('loadingSection');
-    const resultsSection = document.getElementById('resultsSection');
-    const errorSection = document.getElementById('errorSection');
-
-    const uploadContent = document.getElementById('uploadContent');
-    const uploadPreview = document.getElementById('uploadPreview');
-    const uploadPreviewImg = document.getElementById('uploadPreviewImg');
-    const previewFileName = document.getElementById('previewFileName');
-    const previewFileSize = document.getElementById('previewFileSize');
-
-    const imagePreview = document.getElementById('imagePreview');
-    const imageInfo = document.getElementById('imageInfo');
-    const verdictBanner = document.getElementById('verdictBanner');
-    const verdictSummary = document.getElementById('verdictSummary');
-    const confidenceBadge = document.getElementById('confidenceBadge');
-    const confidenceText = document.getElementById('confidenceText');
-    const keyFindingsList = document.getElementById('keyFindingsList');
-    const keyFindingsSection = document.getElementById('keyFindingsSection');
-    const analysisGrid = document.getElementById('analysisGrid');
-    const processingTime = document.getElementById('processingTime');
-    const errorMessage = document.getElementById('errorMessage');
-
-    let selectedFile = null;
-    let lastScore = null;
-
-    // --- Theme Management ---
-    function getPreferredTheme() {
-        try {
-            const savedTheme = localStorage.getItem('spectra-theme');
-            if (savedTheme) return savedTheme;
-        } catch (e) {}
-        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    // Chave desconhecida: só troca "_" por espaço e põe a primeira letra em maiúscula.
+    function metricLabel(key) {
+        if (METRIC_LABELS[key]) return METRIC_LABELS[key];
+        const text = String(key).replace(/_/g, ' ').trim();
+        return text.charAt(0).toUpperCase() + text.slice(1);
     }
 
-    function setTheme(theme) {
-        document.documentElement.setAttribute('data-theme', theme);
-        try {
-            localStorage.setItem('spectra-theme', theme);
-        } catch (e) {}
+    // --- DOM References ---
+    const $ = (id) => document.getElementById(id);
+    const dropZone = $('dropZone');
+    const fileInput = $('fileInput');
+    const selectFileBtn = $('selectFileBtn');
+    const uploadError = $('uploadError');
+    const pasteShortcut = $('pasteShortcut');
+    const analyzeBtn = $('analyzeBtn');
+    const cancelBtn = $('cancelBtn');
+    const cancelAnalysisBtn = $('cancelAnalysisBtn');
+    const retryBtn = $('retryBtn');
+    const errorBackBtn = $('errorBackBtn');
+    const resetBtn = $('resetBtn');
+    const resetBtnBottom = $('resetBtnBottom');
+    const downloadReportBtn = $('downloadReportBtn');
+    const themeToggleBtn = $('themeToggleBtn');
+    const themeColorMeta = $('themeColorMeta');
+    const loadingTitle = $('loadingTitle');
+    const loadingElapsed = $('loadingElapsed');
+    const loadingHint = $('loadingHint');
+    const errorTitle = $('errorTitle');
+    const scoreGauge = $('scoreGauge');
+    const scoreScale = $('scoreScale');
+    const lightbox = $('lightbox');
+    const lightboxImg = $('lightboxImg');
+    const lightboxClose = $('lightboxClose');
 
-        // Redraw gauge if results are currently visible
-        if (lastScore !== null && resultsSection && !resultsSection.classList.contains('hidden')) {
+    const uploadSection = $('uploadSection');
+    const loadingSection = $('loadingSection');
+    const resultsSection = $('resultsSection');
+    const errorSection = $('errorSection');
+
+    const uploadContent = $('uploadContent');
+    const uploadPreview = $('uploadPreview');
+    const uploadPreviewImg = $('uploadPreviewImg');
+    const previewFileName = $('previewFileName');
+    const previewFileSize = $('previewFileSize');
+
+    const imagePreview = $('imagePreview');
+    const imageInfo = $('imageInfo');
+    const resultsFileName = $('resultsFileName');
+    const verdictBanner = $('verdictBanner');
+    const verdictSummary = $('verdictSummary');
+    const confidenceBadge = $('confidenceBadge');
+    const confidenceText = $('confidenceText');
+    const keyFindingsList = $('keyFindingsList');
+    const keyFindingsSection = $('keyFindingsSection');
+    const analysisGrid = $('analysisGrid');
+    const processingTime = $('processingTime');
+    const errorMessage = $('errorMessage');
+
+    let selectedFile = null;
+    let previewUrl = null;
+    let lastScore = null;
+    let lastReport = null;
+
+    // Atalho de colar de acordo com o sistema
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+        pasteShortcut.textContent = '⌘V';
+    }
+
+    // --- Theme Management ---
+    function applyTheme(theme, { persist = false } = {}) {
+        document.documentElement.setAttribute('data-theme', theme);
+        themeToggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
+        const barColor = getComputedStyle(document.documentElement).getPropertyValue('--bg-white').trim();
+        if (barColor) themeColorMeta.setAttribute('content', barColor);
+        if (persist) {
+            try {
+                localStorage.setItem('spectra-theme', theme);
+            } catch (e) {}
+        }
+
+        // Redesenha o medidor com as cores do tema
+        if (lastScore !== null && !resultsSection.classList.contains('hidden')) {
             drawScoreGauge(lastScore, false);
         }
     }
 
-    function toggleTheme() {
-        const currentTheme = document.documentElement.getAttribute('data-theme') || getPreferredTheme();
-        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-        setTheme(newTheme);
-    }
+    themeToggleBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark', { persist: true });
+    });
 
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', toggleTheme);
-    }
-
+    // Sem escolha salva, o site acompanha o tema do sistema (sem gravar nada).
     try {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
             if (!localStorage.getItem('spectra-theme')) {
-                setTheme(e.matches ? 'dark' : 'light');
+                applyTheme(e.matches ? 'dark' : 'light');
             }
         });
     } catch (e) {}
 
-    // --- Utility Functions ---
-    function formatFileSize(bytes) {
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-    }
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
 
     // Troca a tela visível e leva o foco junto, para teclado e leitor de tela.
     function showSection(section, focusTarget) {
@@ -165,22 +257,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
     // A primeira análise pode esperar o carregamento dos modelos.
     const ANALYZE_TIMEOUT_MS = 180000;
+    // Mesma lista de ALLOWED_EXTENSIONS do servidor.
+    const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'image/tiff'];
+    const ALLOWED_EXTENSIONS = /\.(png|jpe?g|webp|bmp|tiff?)$/i;
 
     // --- File Selection & Preview ---
+    function setPreviewUrl(file) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = file ? URL.createObjectURL(file) : null;
+        return previewUrl;
+    }
+
     function showPreview(file) {
         selectedFile = file;
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            uploadPreviewImg.src = e.target.result;
-            imagePreview.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
+        // Object URL em vez de base64: não copia o arquivo inteiro para a memória como texto.
+        const url = setPreviewUrl(file);
+        uploadPreviewImg.src = url;
+        imagePreview.src = url;
 
         previewFileName.textContent = file.name;
         previewFileSize.textContent = formatFileSize(file.size);
 
-        // Switch from upload content to preview
         uploadContent.classList.add('hidden');
         uploadPreview.classList.remove('hidden');
         // O botão que abriu o seletor sumiu: o foco vai para a próxima ação.
@@ -194,6 +292,8 @@ document.addEventListener('DOMContentLoaded', () => {
         uploadContent.classList.remove('hidden');
         uploadPreview.classList.add('hidden');
         uploadPreviewImg.removeAttribute('src');
+        imagePreview.removeAttribute('src');
+        setPreviewUrl(null);
     }
 
     // Erro de validação aparece dentro do card de upload, sem trocar de tela.
@@ -206,13 +306,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleFile(file) {
-        if (!file || !file.type.match('image.*')) {
-            showUploadError('Esse arquivo não é uma imagem. Envie um PNG, JPEG, WebP, BMP ou TIFF.');
+        if (!file) return;
+        const allowed = ALLOWED_TYPES.includes(file.type) || (!file.type && ALLOWED_EXTENSIONS.test(file.name));
+        if (!allowed) {
+            showUploadError('Esse formato não é aceito. Envie um PNG, JPEG, WebP, BMP ou TIFF.');
             return;
         }
 
         if (file.size > MAX_UPLOAD_BYTES) {
-            showUploadError(`A imagem tem ${formatFileSize(file.size)} e passa do limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB. Envie um arquivo menor.`);
+            showUploadError(`A imagem tem ${formatFileSize(file.size)} e passa do limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB. Envie um arquivo menor.`);
             return;
         }
 
@@ -220,11 +322,16 @@ document.addEventListener('DOMContentLoaded', () => {
         showPreview(file);
     }
 
+    function backToUpload() {
+        resetUpload();
+        showSection(uploadSection, selectFileBtn);
+    }
+
     // --- Event Listeners ---
     // Clique em qualquer ponto do card abre o seletor (atalho para mouse);
     // o botão "Selecionar imagem" é o caminho acessível por teclado.
     dropZone.addEventListener('click', (e) => {
-        if (e.target.closest('.primary-btn') || e.target.closest('.secondary-btn')) return;
+        if (e.target.closest('button')) return;
         if (!uploadPreview.classList.contains('hidden')) return;
         fileInput.click();
     });
@@ -283,7 +390,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Clipboard paste (Ctrl+V)
     document.addEventListener('paste', (e) => {
-        // Only handle if upload section is visible
         if (uploadSection.classList.contains('hidden')) return;
 
         const items = e.clipboardData?.items;
@@ -301,34 +407,28 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Analyze button
     analyzeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (selectedFile) {
-            analyzeImage(selectedFile);
-        }
+        if (selectedFile) analyzeImage(selectedFile);
     });
 
-    // Cancel preview
     cancelBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         resetUpload();
         selectFileBtn.focus();
     });
 
-    // Retry from error
+    // Erro temporário (rede, tempo, servidor): repete com o mesmo arquivo.
     retryBtn.addEventListener('click', () => {
-        resetUpload();
-        showSection(uploadSection, selectFileBtn);
+        if (selectedFile) analyzeImage(selectedFile);
+        else backToUpload();
     });
 
-    // Reset from results
-    resetBtn.addEventListener('click', () => {
-        resetUpload();
-        showSection(uploadSection, selectFileBtn);
-    });
+    errorBackBtn.addEventListener('click', backToUpload);
+    resetBtn.addEventListener('click', backToUpload);
+    resetBtnBottom.addEventListener('click', backToUpload);
 
-    // Cancel a running analysis: volta para a prévia com o mesmo arquivo.
+    // Cancela a análise em andamento: volta para a prévia com o mesmo arquivo.
     cancelAnalysisBtn.addEventListener('click', () => {
         if (!activeAnalysis) return;
         activeAnalysis.cancelled = true;
@@ -339,8 +439,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // --- Error Display ---
-    function showError(message) {
+    function showError(message, { retry = false } = {}) {
         errorMessage.textContent = message;
+        retryBtn.classList.toggle('hidden', !(retry && selectedFile));
         showSection(errorSection, errorTitle);
     }
 
@@ -348,7 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function describeHttpError(status, serverMessage) {
         if (serverMessage) return serverMessage;
         if (status === 413) {
-            return `A imagem passa do limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB. Envie um arquivo menor.`;
+            return `A imagem passa do limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB. Envie um arquivo menor.`;
         }
         if (status >= 500) {
             return 'O servidor encontrou um erro ao analisar a imagem. Tente de novo em instantes.';
@@ -419,7 +520,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (!response.ok || !data || data.success === false) {
-                showError(describeHttpError(response.status, data?.error));
+                // 4xx é a imagem (formato, tamanho, conteúdo): repetir não muda nada.
+                showError(describeHttpError(response.status, data?.error), { retry: response.status >= 500 });
                 return;
             }
 
@@ -430,11 +532,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (analysis.cancelled) return;
             console.error('Analysis failed:', error);
             if (error.name === 'AbortError') {
-                showError(`A análise passou de ${ANALYZE_TIMEOUT_MS / 1000} s e foi interrompida. Tente uma imagem menor ou tente de novo em instantes.`);
+                showError(`A análise passou de ${ANALYZE_TIMEOUT_MS / 1000} s e foi interrompida. Tente uma imagem menor ou tente de novo em instantes.`, { retry: true });
                 return;
             }
             // fetch() só rejeita por falha de rede; a mensagem do navegador vem em inglês.
-            showError('Não foi possível falar com o servidor de análise. Confira se o Spectra está rodando e tente de novo.');
+            showError('Não foi possível falar com o servidor de análise. Confira se o Spectra está rodando e tente de novo.', { retry: true });
         } finally {
             clearTimeout(timeoutId);
             if (activeAnalysis === analysis) {
@@ -450,18 +552,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Results Rendering ---
     function renderResults(data) {
         lastScore = data.score;
+        lastReport = data;
         showSection(resultsSection);
 
-        renderImageInfo(data.image_info, data.processing_time);
+        renderImageInfo(data.image_info);
         drawScoreGauge(data.score, !prefersReducedMotion());
         renderVerdict(data.score, data.verdict, data.confidence, data.summary);
         renderWarnings(data.warnings);
         renderKeyFindings(data.summary?.key_findings);
-        renderAnalysisCards(data.analyses);
+        renderAnalysisCards(data.analyses || {});
 
-        if (data.processing_time) {
-            processingTime.textContent = `Processado em ${data.processing_time}s`;
-        }
+        processingTime.textContent = data.processing_time
+            ? `Processado em ${formatNumber(safeNumber(data.processing_time), 1)} s`
+            : '';
 
         setTimeout(() => {
             resultsSection.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -469,19 +572,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 150);
     }
 
-    function renderImageInfo(info, time) {
-        if (!info || !imageInfo) return;
+    function renderImageInfo(info) {
+        if (!info) return;
 
-        const sizeStr = Array.isArray(info.size) ? info.size.join(' × ') : info.size;
-        const fileSizeStr = formatFileSize(info.file_size);
+        const sizeStr = Array.isArray(info.size)
+            ? info.size.map(n => formatNumber(safeNumber(n), 0)).join(' × ')
+            : info.size;
 
-        imageInfo.innerHTML = `
-            <div class="info-item"><span class="info-label">Arquivo</span><span class="info-value">${escapeHtml(info.filename)}</span></div>
-            <div class="info-item"><span class="info-label">Formato</span><span class="info-value">${escapeHtml(info.format)}</span></div>
-            <div class="info-item"><span class="info-label">Modo</span><span class="info-value">${escapeHtml(info.mode || '—')}</span></div>
-            <div class="info-item"><span class="info-label">Dimensões</span><span class="info-value">${escapeHtml(sizeStr)} px</span></div>
-            <div class="info-item"><span class="info-label">Tamanho</span><span class="info-value">${escapeHtml(fileSizeStr)}</span></div>
-        `;
+        resultsFileName.textContent = info.filename || '';
+
+        const rows = [
+            ['Arquivo', info.filename],
+            ['Formato', info.format],
+            ['Modo de cor', info.mode || '—'],
+            ['Dimensões', `${sizeStr} px`],
+            ['Tamanho', formatFileSize(safeNumber(info.file_size))]
+        ];
+        imageInfo.innerHTML = rows
+            .map(([label, value]) => `<div class="info-item"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
+            .join('');
     }
 
     function renderVerdict(score, verdictText, confidence, summary) {
@@ -501,28 +610,23 @@ document.addEventListener('DOMContentLoaded', () => {
             else li.removeAttribute('aria-current');
         });
 
-        // Confidence badge
         confidenceBadge.className = `confidence-badge ${confidence || 'medium'}`;
-        const confLabels = { high: 'Alta', medium: 'Média', low: 'Baixa' };
-        confidenceText.textContent = `Confiança: ${confLabels[confidence] || 'Média'}`;
+        const confLabels = { high: 'alta', medium: 'média', low: 'baixa' };
+        confidenceText.textContent = `Confiança ${confLabels[confidence] || 'média'}`;
 
-        // Summary text
         if (summary?.text) {
             verdictSummary.textContent = summary.text;
-            verdictSummary.style.display = '';
+            verdictSummary.classList.remove('hidden');
         } else {
-            verdictSummary.style.display = 'none';
+            verdictSummary.classList.add('hidden');
         }
 
-        // Hero border accent
-        const verdictHero = document.getElementById('verdictHero');
-        verdictHero.style.borderColor = `color-mix(in srgb, ${bandVar(score)} 30%, transparent)`;
+        $('verdictHero').style.setProperty('--verdict-color', bandVar(score));
     }
 
     // Avisos do servidor (ex.: detector neural indisponível, análise insuficiente).
     function renderWarnings(warnings) {
-        const box = document.getElementById('verdictWarnings');
-        if (!box) return;
+        const box = $('verdictWarnings');
         box.innerHTML = '';
         if (!Array.isArray(warnings) || warnings.length === 0) {
             box.classList.add('hidden');
@@ -543,21 +647,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         keyFindingsSection.classList.remove('hidden');
-        keyFindingsList.innerHTML = '';
-
-        findings.forEach(finding => {
-            const chip = document.createElement('div');
-            chip.className = 'finding-chip';
-            chip.innerHTML = `<span class="finding-icon">${svgIcon(ICONS.info, 16)}</span><span>${escapeHtml(finding)}</span>`;
-            keyFindingsList.appendChild(chip);
-        });
+        keyFindingsList.innerHTML = findings
+            .map(finding => `<li>${escapeHtml(finding)}</li>`)
+            .join('');
     }
 
     let gaugeAnimationId = null;
 
     function drawScoreGauge(finalScore, animated = true) {
         const canvas = scoreGauge;
-        if (!canvas) return;
         const ctx = canvas.getContext('2d');
         const dpr = window.devicePixelRatio || 1;
 
@@ -586,7 +684,6 @@ document.addEventListener('DOMContentLoaded', () => {
         function drawFrame(score) {
             ctx.clearRect(0, 0, 220, 220);
 
-            // Background track
             ctx.beginPath();
             ctx.arc(centerX, centerY, radius, startAngle, 2.25 * Math.PI);
             ctx.lineWidth = lineWidth;
@@ -594,7 +691,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.lineCap = 'round';
             ctx.stroke();
 
-            // Progress arc
             const endAngle = startAngle + (score / 100) * (1.5 * Math.PI);
             ctx.beginPath();
             ctx.arc(centerX, centerY, radius, startAngle, endAngle);
@@ -603,17 +699,15 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.lineCap = 'round';
             ctx.stroke();
 
-            // Score text
             ctx.fillStyle = textColor;
-            ctx.font = `bold 46px Outfit, Inter, sans-serif`;
+            ctx.font = `800 52px Outfit, Inter, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(`${score}`, centerX, centerY - 6);
 
-            // Label (cor de texto da faixa, legível nos dois temas)
-            ctx.font = `600 10px Inter, sans-serif`;
+            ctx.font = `600 12px Inter, sans-serif`;
             ctx.fillStyle = resolveBandColor(score, 'text');
-            ctx.fillText('PROBABILIDADE IA', centerX, centerY + 26);
+            ctx.fillText('Probabilidade de IA', centerX, centerY + 30);
         }
 
         if (!animated) {
@@ -621,7 +715,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const animationDuration = 2200;
+        const animationDuration = 1600;
         const startTime = performance.now();
 
         function animate(time) {
@@ -637,33 +731,45 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Analysis Cards ---
     function formatValue(value) {
         if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
-        if (typeof value === 'number') return Number.isInteger(value) ? value : value.toFixed(3);
-        if (Array.isArray(value)) return value.map(v => typeof v === 'number' ? v.toFixed(2) : escapeHtml(v)).join(', ');
+        if (typeof value === 'number') return formatNumber(value, Number.isInteger(value) ? 0 : 3);
+        if (Array.isArray(value)) {
+            return value.map(v => typeof v === 'number' ? formatNumber(v, 2) : escapeHtml(v)).join('; ');
+        }
         if (typeof value === 'object' && value !== null) {
             return Object.entries(value).map(([k, v]) => `${escapeHtml(k)}: ${formatValue(v)}`).join(' | ');
         }
         return escapeHtml(value);
     }
 
-    function renderDetailsTable(obj) {
-        if (!obj || Object.keys(obj).length === 0) return '';
-        let html = '<table class="metadata-table"><tbody>';
-        for (const [k, v] of Object.entries(obj)) {
-            const val = typeof v === 'string' && v.length > 100 ? escapeHtml(v.substring(0, 100)) + '…' : formatValue(v);
-            html += `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${val}</td></tr>`;
-        }
-        html += '</tbody></table>';
-        return html;
+    function renderDetailsTable(entries) {
+        if (!entries.length) return '';
+        const rows = entries.map(([k, v]) => {
+            const val = typeof v === 'string' && v.length > 100
+                ? `${escapeHtml(v.substring(0, 100))}…`
+                : formatValue(v);
+            return `<tr><th scope="row">${escapeHtml(k)}</th><td>${val}</td></tr>`;
+        }).join('');
+        return `<table class="metadata-table"><tbody>${rows}</tbody></table>`;
     }
 
-    function renderDetailsList(obj) {
-        if (!obj || Object.keys(obj).length === 0) return '';
-        let html = '<ul class="details-list">';
-        for (const [k, v] of Object.entries(obj)) {
-            const formattedKey = k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-            html += `<li><strong>${escapeHtml(formattedKey)}:</strong> ${formatValue(v)}</li>`;
+    // Métricas brutas ficam recolhidas: o card mostra primeiro os achados e a visualização.
+    function renderMetrics(metrics) {
+        const entries = Object.entries(metrics || {});
+        if (!entries.length) return '';
+        const items = entries
+            .map(([k, v]) => `<li><span class="metric-name">${escapeHtml(metricLabel(k))}</span><span class="metric-value num">${formatValue(v)}</span></li>`)
+            .join('');
+        return `<details class="card-more"><summary>Métricas técnicas (${entries.length})</summary><ul class="metrics-list">${items}</ul></details>`;
+    }
+
+    function renderMetadata(metadata) {
+        const entries = Object.entries(metadata || {});
+        if (!entries.length) return '';
+        const LIMIT = 8;
+        let html = renderDetailsTable(entries.slice(0, LIMIT));
+        if (entries.length > LIMIT) {
+            html += `<details class="card-more"><summary>Ver mais ${entries.length - LIMIT} campos</summary>${renderDetailsTable(entries.slice(LIMIT))}</details>`;
         }
-        html += '</ul>';
         return html;
     }
 
@@ -688,73 +794,73 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let html = `
             <div class="neural-dual-container">
-                <div class="neural-concordance-badge ${badgeClass}">
-                    <span class="badge-icon">${svgIcon(badgeIcon, 14)}</span>
-                    <span class="badge-text">${escapeHtml(concordanceText)}</span>
-                </div>
+                <p class="neural-concordance-badge ${badgeClass}">
+                    ${svgIcon(badgeIcon, 16)}
+                    <span>${escapeHtml(concordanceText)}</span>
+                </p>
                 <div class="neural-engines-grid">
         `;
 
         // Quantos motores o servidor mandar, na ordem engine_1, engine_2, ...
-        const eKeys = Object.keys(engines).sort();
-        eKeys.forEach((k, i) => {
+        Object.keys(engines).sort().forEach((k, i) => {
             const eng = engines[k];
             if (!eng) return;
             const engScore = safeNumber(eng.score, 50);
             const certClass = eng.certainty === 'Alta' ? 'cert-high' : (eng.certainty === 'Média' ? 'cert-med' : 'cert-low');
-            const shortRole = `Motor ${i + 1} • ${eng.role || 'Neural'}`;
+            const role = `Motor ${i + 1} · ${eng.role || 'Neural'}`;
 
             html += `
                 <div class="neural-engine-card">
                     <div class="engine-header">
-                        <span class="engine-role-tag">${escapeHtml(shortRole)}</span>
-                        <span class="engine-certainty-badge ${certClass}">${escapeHtml(eng.certainty)}</span>
+                        <span class="engine-role-tag">${escapeHtml(role)}</span>
+                        <span class="engine-certainty-badge ${certClass}">Certeza ${escapeHtml(String(eng.certainty || '—').toLowerCase())}</span>
                     </div>
-                    <div class="engine-model-id" title="${escapeHtml(eng.model_id)}">${escapeHtml(eng.model_short || eng.model_id)}</div>
+                    <p class="engine-model-id" title="${escapeHtml(eng.model_id)}" translate="no">${escapeHtml(eng.model_short || eng.model_id)}</p>
                     <div class="engine-score-row">
-                        <span class="engine-score-val" style="color: ${bandVar(engScore, 'text')}">${engScore}%</span>
-                        <span class="engine-arch-tag">${escapeHtml(eng.architecture || 'Neural')}</span>
+                        <span class="engine-score-val num" style="color: ${bandVar(engScore, 'text')}">${engScore}%</span>
+                        <span class="engine-arch-tag" translate="no">${escapeHtml(eng.architecture || 'Neural')}</span>
                     </div>
-                    <div class="engine-minibar">
+                    <div class="engine-minibar" aria-hidden="true">
                         <div class="engine-minibar-fill" style="width: ${engScore}%; background-color: ${bandVar(engScore)};"></div>
                     </div>
-                    <div class="engine-probs-row">
-                        <span>IA: <strong>${(safeNumber(eng.ai_prob) * 100).toFixed(1)}%</strong></span>
-                        <span>Real: <strong>${(safeNumber(eng.real_prob) * 100).toFixed(1)}%</strong></span>
-                    </div>
+                    <p class="engine-probs-row num">
+                        <span>IA: <strong>${percentFormat.format(safeNumber(eng.ai_prob))}</strong></span>
+                        <span>Real: <strong>${percentFormat.format(safeNumber(eng.real_prob))}</strong></span>
+                    </p>
                 </div>
             `;
         });
 
-        html += `
-                </div>
-            </div>
-        `;
+        html += '</div></div>';
         return html;
     }
 
     function renderAnalysisCards(analyses) {
         analysisGrid.innerHTML = '';
 
-        // O detector neural vem primeiro e ocupa mais espaço: é ele que define o score.
+        // O detector neural e os metadados vêm primeiro e ocupam a largura toda:
+        // o neural define o score, os metadados mostram tabela.
         const cardDefs = [
-            { key: 'neural', icon: ICONS.neural, primary: true, title: 'Detector Neural (Hugging Face)', desc: 'GPTTrace v7 + Smaug, treinados em geradores de 2025–26 — define o score' },
-            { key: 'metadata', icon: ICONS.metadata, title: 'Análise de Metadados', desc: 'EXIF, C2PA, assinaturas de IA' },
-            { key: 'clip', icon: ICONS.clip, title: 'Representação Latente (CLIP)', desc: 'Espaço latente multimodal ViT' },
-            { key: 'wavelet', icon: ICONS.wavelet, title: 'Análise Wavelet (DWT)', desc: 'Decomposição multi-escala e textura' },
-            { key: 'spectral', icon: ICONS.spectral, title: 'Análise Espectral (FFT)', desc: 'Domínio de frequência e picos' },
-            { key: 'noise', icon: ICONS.noise, title: 'Análise de Ruído', desc: 'Padrões de ruído Poisson-Gaussiano' },
-            { key: 'statistical', icon: ICONS.statistical, title: 'Análise Estatística', desc: 'Benford, entropia de canal e GLCM' },
-            { key: 'artifacts', icon: ICONS.artifacts, title: 'Análise de Artefatos', desc: 'Gradientes de profundidade e nitidez' }
+            { key: 'neural', icon: ICONS.neural, wide: true, primary: true, title: 'Detector neural (Hugging Face)', desc: 'GPTTrace v7 + Smaug, treinados em geradores de 2025–26' },
+            { key: 'metadata', icon: ICONS.metadata, wide: true, title: 'Metadados', desc: 'EXIF, C2PA e assinaturas de ferramentas de IA' },
+            { key: 'clip', icon: ICONS.clip, title: 'Representação latente (CLIP)', desc: 'Espaço latente multimodal ViT' },
+            { key: 'wavelet', icon: ICONS.wavelet, title: 'Wavelet (DWT)', desc: 'Decomposição em várias escalas e textura' },
+            { key: 'spectral', icon: ICONS.spectral, title: 'Espectro (FFT)', desc: 'Domínio de frequência e picos' },
+            { key: 'noise', icon: ICONS.noise, title: 'Ruído', desc: 'Padrões de ruído Poisson-gaussiano' },
+            { key: 'statistical', icon: ICONS.statistical, title: 'Estatística de pixels', desc: 'Benford, entropia de canal e GLCM' },
+            { key: 'artifacts', icon: ICONS.artifacts, title: 'Artefatos', desc: 'Gradientes de profundidade e nitidez' }
         ];
 
         cardDefs.forEach((def, index) => {
             const data = analyses[def.key];
             if (!data) return;
 
-            const card = document.createElement('div');
-            card.className = def.primary ? 'analysis-card analysis-card--primary' : 'analysis-card';
-            card.style.animationDelay = `${index * 0.08}s`;
+            const card = document.createElement('article');
+            card.className = 'analysis-card'
+                + (def.wide ? ' analysis-card--wide' : '')
+                + (def.primary ? ' analysis-card--primary' : '');
+            card.style.animationDelay = `${index * 70}ms`;
+            card.setAttribute('aria-labelledby', `card-title-${def.key}`);
 
             const cardScore = safeNumber(data.score, 50);
             const primaryTag = def.primary && !data.failed ? '<span class="card-tag">Define o score</span>' : '';
@@ -764,130 +870,168 @@ document.addEventListener('DOMContentLoaded', () => {
             // Estado do analisador: falhou (excluído do score) ou apenas informativo (peso 0)
             if (data.failed) {
                 const errMsg = data.details && data.details.error ? `: ${escapeHtml(data.details.error)}` : '';
-                contentHTML += `<p class="card-status card-status-failed">Analisador falhou e foi excluído do score${errMsg}</p>`;
+                contentHTML += `<p class="card-status card-status-failed">O analisador falhou e ficou fora do score${errMsg}</p>`;
             } else if (data.informational) {
-                contentHTML += '<p class="card-status card-status-info">Informativo — não entra no score: nos testes não separou foto real de IA</p>';
+                contentHTML += '<p class="card-status card-status-info">Informativo, fora do score: nos testes não separou foto real de IA.</p>';
             }
 
-            // Findings
             if (data.findings && data.findings.length > 0) {
-                contentHTML += '<ul class="card-findings">';
-                data.findings.forEach(f => {
-                    contentHTML += `<li>${escapeHtml(f)}</li>`;
-                });
-                contentHTML += '</ul>';
+                contentHTML += `<ul class="card-findings">${data.findings.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`;
             }
 
-            // Details
             if (data.details) {
                 if (def.key === 'neural' && data.details.engines) {
                     contentHTML += renderNeuralDualEngines(data.details);
                 } else if (def.key === 'metadata' && data.details.metadata) {
-                    const metaEntries = Object.entries(data.details.metadata);
-                    if (metaEntries.length > 0) {
-                        // Show max 8 entries
-                        const limited = Object.fromEntries(metaEntries.slice(0, 8));
-                        contentHTML += renderDetailsTable(limited);
-                        if (metaEntries.length > 8) {
-                            contentHTML += `<p style="color: var(--text-muted); font-size: 11px; margin-top: 6px;">+${metaEntries.length - 8} campos adicionais</p>`;
-                        }
-                    }
+                    contentHTML += renderMetadata(data.details.metadata);
                 } else if (data.details.metrics) {
-                    contentHTML += renderDetailsList(data.details.metrics);
+                    contentHTML += renderMetrics(data.details.metrics);
                 }
             }
 
-            // Visualization (rendered in a footer slot pinned to the bottom of the card)
+            // Visualização no rodapé do card; abre ampliada num diálogo.
             let visualHTML = '';
             if (data.visualization) {
-                visualHTML = `<div class="card-visual"><img src="data:image/png;base64,${escapeHtml(data.visualization)}" class="card-visualization" alt="${def.title}" title="Clique para ampliar"></div>`;
+                const src = `data:image/png;base64,${escapeHtml(data.visualization)}`;
+                visualHTML = `
+                    <div class="card-visual">
+                        <button type="button" class="card-visual-btn" data-title="${escapeHtml(def.title)}" aria-label="Ampliar visualização: ${escapeHtml(def.title)}">
+                            <img src="${src}" class="card-visualization" alt="Visualização: ${escapeHtml(def.title)}">
+                            <span class="card-visual-hint">${svgIcon(ICONS.expand, 14)}Ampliar</span>
+                        </button>
+                    </div>`;
             } else if (def.key === 'statistical' && data.histogram_data) {
-                visualHTML = `<div class="card-visual" style="height: 132px;"><canvas id="chart-${def.key}" class="card-visualization"></canvas></div>`;
+                visualHTML = `<div class="card-visual card-visual--chart"><canvas id="chart-${def.key}" role="img" aria-label="Histograma dos canais vermelho, verde e azul"></canvas></div>`;
             }
 
             card.innerHTML = `
-                <div class="card-header">
-                    <span class="card-icon">${svgIcon(def.icon, 18)}</span>
-                    <h4 class="card-title">${def.title}</h4>
+                <header class="card-header">
+                    <span class="card-icon">${svgIcon(def.icon, 20)}</span>
+                    <div class="card-heading">
+                        <h4 class="card-title" id="card-title-${def.key}">${def.title}</h4>
+                        <p class="card-desc">${def.desc}</p>
+                    </div>
                     ${primaryTag}
-                </div>
-                <div class="score-bar-container">
+                </header>
+                <p class="card-score-text num" style="color: ${bandVar(cardScore, 'text')}">Score ${cardScore}%</p>
+                <div class="score-bar-container" aria-hidden="true">
                     <div class="score-bar-fill" style="background-color: ${bandVar(cardScore)};" data-target="${cardScore}%"></div>
                 </div>
                 <div class="card-content">
-                    <div class="card-body">
-                        <span class="card-score-text" style="color: ${bandVar(cardScore, 'text')}">Score: ${cardScore}%</span>
-                        ${contentHTML}
-                    </div>
+                    <div class="card-body">${contentHTML}</div>
                     ${visualHTML}
                 </div>
             `;
 
             analysisGrid.appendChild(card);
 
-            // Animate score bar
             setTimeout(() => {
                 const bar = card.querySelector('.score-bar-fill');
                 if (bar) bar.style.width = bar.getAttribute('data-target');
             }, 300 + (index * 80));
 
-            // Render histogram chart
             if (def.key === 'statistical' && data.histogram_data) {
-                setTimeout(() => renderHistogram(`chart-${def.key}`, data.histogram_data), 600);
+                setTimeout(() => renderHistogram(`chart-${def.key}`, data.histogram_data), 400);
             }
         });
-
-        // Lightbox for visualization images
-        setupLightbox();
     }
 
     function renderHistogram(canvasId, data) {
-        const canvas = document.getElementById(canvasId);
+        const canvas = $(canvasId);
         if (!canvas || typeof Chart === 'undefined') return;
+
+        const styles = getComputedStyle(document.documentElement);
+        const tickColor = styles.getPropertyValue('--text-secondary').trim();
 
         new Chart(canvas, {
             type: 'bar',
             data: {
-                labels: Array.from({ length: 32 }, (_, i) => i * 8),
+                labels: Array.from({ length: 32 }, (_, i) => `${i * 8}–${i * 8 + 7}`),
                 datasets: [
-                    { label: 'R', data: data.r || [], backgroundColor: 'rgba(239, 68, 68, 0.7)', barPercentage: 1.0, categoryPercentage: 1.0 },
-                    { label: 'G', data: data.g || [], backgroundColor: 'rgba(16, 185, 129, 0.7)', barPercentage: 1.0, categoryPercentage: 1.0 },
-                    { label: 'B', data: data.b || [], backgroundColor: 'rgba(89, 165, 216, 0.7)', barPercentage: 1.0, categoryPercentage: 1.0 }
+                    { label: 'Vermelho', data: data.r || [], backgroundColor: 'rgba(220, 38, 38, 0.75)', barPercentage: 1.0, categoryPercentage: 1.0 },
+                    { label: 'Verde', data: data.g || [], backgroundColor: 'rgba(5, 150, 105, 0.75)', barPercentage: 1.0, categoryPercentage: 1.0 },
+                    { label: 'Azul', data: data.b || [], backgroundColor: 'rgba(37, 99, 235, 0.75)', barPercentage: 1.0, categoryPercentage: 1.0 }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: prefersReducedMotion() ? false : undefined,
                 scales: {
-                    x: { display: false, stacked: true },
+                    x: {
+                        stacked: true,
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: {
+                            color: tickColor,
+                            font: { size: 12 },
+                            maxRotation: 0,
+                            autoSkip: false,
+                            callback: (value, i) => (i % 8 === 0 ? String(i * 8) : '')
+                        }
+                    },
                     y: { display: false, stacked: true }
                 },
                 plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: false }
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: { color: tickColor, boxWidth: 10, boxHeight: 10, font: { size: 12 } }
+                    },
+                    tooltip: { enabled: true }
                 },
                 interaction: { mode: 'index', intersect: false }
             }
         });
     }
 
-    // --- Lightbox ---
-    function setupLightbox() {
-        document.querySelectorAll('.card-visualization').forEach(img => {
-            if (img.tagName !== 'IMG') return;
-            img.addEventListener('click', () => {
-                const overlay = document.createElement('div');
-                overlay.className = 'lightbox-overlay';
-                overlay.innerHTML = `<img src="${img.src}" alt="Visualização ampliada">`;
-                overlay.addEventListener('click', () => overlay.remove());
-                document.addEventListener('keydown', function handler(e) {
-                    if (e.key === 'Escape') {
-                        overlay.remove();
-                        document.removeEventListener('keydown', handler);
-                    }
-                });
-                document.body.appendChild(overlay);
-            });
+    // --- Lightbox (diálogo nativo: foco preso, Esc fecha, fundo inerte) ---
+    analysisGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.card-visual-btn');
+        if (!btn) return;
+        const img = btn.querySelector('img');
+        lightboxImg.src = img.src;
+        lightboxImg.alt = img.alt;
+        lightbox.setAttribute('aria-label', btn.dataset.title ? `Visualização ampliada: ${btn.dataset.title}` : 'Visualização ampliada');
+        document.documentElement.classList.add('is-locked');
+        lightbox.showModal();
+    });
+
+    lightboxClose.addEventListener('click', () => lightbox.close());
+    lightbox.addEventListener('click', (e) => {
+        // Clique fora da imagem (no fundo do diálogo) fecha
+        if (e.target === lightbox) lightbox.close();
+    });
+    lightbox.addEventListener('close', () => {
+        document.documentElement.classList.remove('is-locked');
+        lightboxImg.removeAttribute('src');
+    });
+
+    // --- Relatório em JSON (sem as imagens em base64, que só servem para a tela) ---
+    downloadReportBtn.addEventListener('click', () => {
+        if (!lastReport) return;
+        const analyses = {};
+        Object.entries(lastReport.analyses || {}).forEach(([key, value]) => {
+            const { visualization, ...rest } = value || {};
+            analyses[key] = rest;
         });
-    }
+        const report = {
+            generated_at: new Date().toISOString(),
+            ...lastReport,
+            analyses
+        };
+        const base = (lastReport.image_info?.filename || 'imagem').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-');
+        // Data local (toISOString daria a data em UTC, que pode ser o dia seguinte)
+        const now = new Date();
+        const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `spectra-${base}-${date}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
 });
